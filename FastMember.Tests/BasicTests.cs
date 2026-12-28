@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using Xunit;
 
@@ -55,6 +56,31 @@ namespace FastMemberTests
             Assert.Equal("B", members[1].Name);
             Assert.Equal("C", members[2].Name);
             Assert.Equal("D", members[3].Name);
+        }
+
+        [Theory]
+        // Separate types prevent the member cache from hiding culture-dependent ordering.
+        [InlineData("en-US", typeof(CultureMembers<int>))]
+        [InlineData("sv-SE", typeof(CultureMembers<string>))]
+        public void GetMembersUsesCultureIndependentOrder(string cultureName, Type type)
+        {
+            var originalCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+                var members = TypeAccessor.Create(type).GetMembers();
+                Assert.Equal(new[] { "Älg", "Zebra" }, members.Select(x => x.Name).ToArray());
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
+        }
+
+        public class CultureMembers<T>
+        {
+            public int Zebra;
+            public int Älg { get; set; }
         }
 
         [Fact]
