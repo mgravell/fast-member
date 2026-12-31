@@ -16,6 +16,8 @@ namespace FastMember
     {
         // hash-table has better read-without-locking semantics than dictionary
         private static readonly Hashtable publicAccessorsOnly = new Hashtable(), nonPublicAccessors = new Hashtable();
+        private static readonly Hashtable publicIgnoreCaseAccessors = new Hashtable(), nonPublicIgnoreCaseAccessors = new Hashtable();
+        private static readonly object accessorLock = new object();
 
         /// <summary>
         /// Does this type support new instances via a parameterless constructor?
@@ -50,23 +52,102 @@ namespace FastMember
         /// <remarks>The accessor is cached internally; a pre-existing accessor may be returned</remarks>
         public static TypeAccessor Create(Type type, bool allowNonPublicAccessors)
         {
+            return Create(type, allowNonPublicAccessors, false);
+        }
+
+        /// <summary>
+        /// Creates or retrieves an accessor for the specified type.
+        /// </summary>
+        /// <param name="type">The type to access.</param>
+        /// <param name="allowNonPublicAccessors">Whether to allow non-public accessors.</param>
+        /// <param name="ignoreCase">Whether to fall back from an exact match to an ordinal case-insensitive match.</param>
+        /// <exception cref="NotSupportedException">Case-insensitive lookup was requested for a dynamic type other than <see cref="ExpandoObject"/>.</exception>
+        /// <remarks>An ambiguous fallback lookup throws <see cref="AmbiguousMatchException"/> when reading or writing.</remarks>
+        public static TypeAccessor Create(Type type, bool allowNonPublicAccessors, bool ignoreCase)
+        {
             if (type == null) throw new ArgumentNullException("type");
             var lookup = allowNonPublicAccessors ? nonPublicAccessors : publicAccessorsOnly;
+            if (ignoreCase)
+                lookup = allowNonPublicAccessors ? nonPublicIgnoreCaseAccessors : publicIgnoreCaseAccessors;
             TypeAccessor obj = (TypeAccessor)lookup[type];
             if (obj != null) return obj;
 
-            lock (lookup)
+            lock (accessorLock)
             {
                 // double-check
                 obj = (TypeAccessor)lookup[type];
                 if (obj != null) return obj;
 
-                obj = CreateNew(type, allowNonPublicAccessors);
+                obj = CreateNew(type, allowNonPublicAccessors, ignoreCase);
 
                 lookup[type] = obj;
                 return obj;
             }
         }
+
+        sealed class IgnoreCaseAccessor : TypeAccessor
+        {
+            private readonly TypeAccessor accessor;
+            private readonly Dictionary<string, int> exactNames;
+            private readonly Dictionary<string, string> fallbackNames =
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            public IgnoreCaseAccessor(TypeAccessor accessor, Dictionary<string, int> exactNames)
+            {
+                this.accessor = accessor;
+                this.exactNames = exactNames;
+                foreach (var name in exactNames.Keys)
+                    fallbackNames[name] = fallbackNames.ContainsKey(name) ? null : name;
+            }
+
+            public override bool CreateNewSupported => accessor.CreateNewSupported;
+            public override object CreateNew() => accessor.CreateNew();
+            public override bool GetMembersSupported => accessor.GetMembersSupported;
+            public override MemberSet GetMembers() => accessor.GetMembers();
+
+            public override object this[object target, string name]
+            {
+                get { return accessor[target, ResolveName(name)]; }
+                set { accessor[target, ResolveName(name)] = value; }
+            }
+
+            private string ResolveName(string name)
+            {
+                if (exactNames.ContainsKey(name) || !fallbackNames.TryGetValue(name, out var match))
+                    return name;
+                return match ?? throw AmbiguousName(name);
+            }
+        }
+
+        sealed class ExpandoIgnoreCaseAccessor : TypeAccessor
+        {
+            public static readonly ExpandoIgnoreCaseAccessor Singleton = new ExpandoIgnoreCaseAccessor();
+
+            public override object this[object target, string name]
+            {
+                get { return CallSiteCache.GetValue(ResolveName(target, name), target); }
+                set { CallSiteCache.SetValue(ResolveName(target, name), target, value); }
+            }
+
+            private static string ResolveName(object target, string name)
+            {
+                var members = (IDictionary<string, object>)(ExpandoObject)target;
+                if (members.ContainsKey(name)) return name;
+
+                string match = null;
+                foreach (var candidate in members.Keys)
+                {
+                    if (!StringComparer.OrdinalIgnoreCase.Equals(candidate, name)) continue;
+                    if (match != null) throw AmbiguousName(name);
+                    match = candidate;
+                }
+                return match ?? name;
+            }
+        }
+
+        private static AmbiguousMatchException AmbiguousName(string name)
+            => new AmbiguousMatchException($"Multiple members match '{name}' when ignoring case.");
+
         sealed class DynamicAccessor : TypeAccessor
         {
             public static readonly DynamicAccessor Singleton = new DynamicAccessor();
@@ -298,11 +379,13 @@ namespace FastMember
 
             return true;
         }
-        static TypeAccessor CreateNew(Type type, bool allowNonPublicAccessors)
+        static TypeAccessor CreateNew(Type type, bool allowNonPublicAccessors, bool ignoreCase)
         {
             if (typeof(IDynamicMetaObjectProvider).IsAssignableFrom(type))
             {
-                return DynamicAccessor.Singleton;
+                if (!ignoreCase) return DynamicAccessor.Singleton;
+                if (type == typeof(ExpandoObject)) return ExpandoIgnoreCaseAccessor.Singleton;
+                throw new NotSupportedException("Case-insensitive lookup of dynamic members is supported only for ExpandoObject.");
             }
 
             PropertyInfo[] props = type.GetTypeAndInterfaceProperties(BindingFlags.Public | BindingFlags.Instance);
@@ -340,11 +423,12 @@ namespace FastMember
                     il.Emit(OpCodes.Newobj, ctor);
                     il.Emit(OpCodes.Ret);
                 }
-                return new DelegateAccessor(
+                var delegateAccessor = new DelegateAccessor(
                     map,
                     (Func<int, object, object>)dynGetter.CreateDelegate(typeof(Func<int, object, object>)),
                     (Action<int, object, object>)dynSetter.CreateDelegate(typeof(Action<int, object, object>)),
                     dynCtor == null ? null : (Func<object>)dynCtor.CreateDelegate(typeof(Func<object>)), type);
+                return ignoreCase ? (TypeAccessor)new IgnoreCaseAccessor(delegateAccessor, map) : delegateAccessor;
             }
 
             // note this region is synchronized; only one is being created at a time so we don't need to stress about the builders
@@ -407,7 +491,7 @@ namespace FastMember
             tb.DefineMethodOverride(body, baseMethod);
 
             var accessor = (TypeAccessor)Activator.CreateInstance(tb.CreateTypeInfo().AsType(), map);
-            return accessor;
+            return ignoreCase ? new IgnoreCaseAccessor(accessor, map) : accessor;
         }
 
         private static void Cast(ILGenerator il, Type type, bool valueAsPointer)
