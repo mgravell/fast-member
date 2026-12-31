@@ -284,8 +284,7 @@ namespace FastMember
         }
         private static bool IsFullyPublic(Type type, PropertyInfo[] props, bool allowNonPublicAccessors)
         {
-            while (type.IsNestedPublic) type = type.DeclaringType;
-            if (!type.IsPublic) return false;
+            if (!type.IsVisible) return false;
 
             if (allowNonPublicAccessors)
             {
