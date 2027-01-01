@@ -6,4 +6,11 @@
     <Project Path="FastMember.Tests/Compat/Compat.Signed/Compat.Signed.csproj" />
     <Project Path="FastMember.Tests/Compat/Compat.Unsigned/Compat.Unsigned.csproj" />
   </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/index.md" />
+    <File Path="docs/getting_started.md" />
+    <File Path="docs/object_reader.md" />
+    <File Path="docs/limitations.md" />
+    <File Path="docs/upgrading.md" />
+  </Folder>
 </Solution>

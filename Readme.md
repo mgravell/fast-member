@@ -40,13 +40,19 @@ using(var bcp = new SqlBulkCopy(connection))
 using(var reader = ObjectReader.Create(data, "Id", "Name", "Description")) 
 { 
   bcp.DestinationTableName = "SomeTable"; 
+  // without mappings, columns are matched by position, not name
+  bcp.ColumnMappings.Add("Id", "Id"); 
+  bcp.ColumnMappings.Add("Name", "Name"); 
+  bcp.ColumnMappings.Add("Description", "Description"); 
   bcp.WriteToServer(reader); 
 }
 ```
 
-### Ahead of Time
-Library emits IL code during runtime. Will not work in constrained Ahead of Time environments. Xamarin iOS and Unity IL2CPP are such.
+### Documentation
 
-### Packages
+See [fastmember.marcgravell.com](https://fastmember.marcgravell.com), including:
 
-From 2.0, `FastMember.Signed` contains the strong-named implementation, and `FastMember` forwards to it. Existing code compiled against either package keeps working, and both share the same types. On .NET Framework, code compiled against `FastMember.Signed` 1.x needs the usual binding redirect to 2.0.0.0.
+- [getting started](https://fastmember.marcgravell.com/getting_started)
+- [using `ObjectReader`](https://fastmember.marcgravell.com/object_reader), including why bulk copy needs column mappings
+- [limitations](https://fastmember.marcgravell.com/limitations), including ahead-of-time compilation
+- [upgrading to 2.0](https://fastmember.marcgravell.com/upgrading)
