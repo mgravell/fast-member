@@ -328,6 +328,51 @@ namespace FastMemberTests
             Assert.IsType<HasDefaultCtor>(obj);
         }
 
+        [Theory]
+        [InlineData(typeof(GenericClass<int>))]
+        [InlineData(typeof(GenericClass<PrivateType>))]
+        [InlineData(typeof(GenericClass<List<PrivateType>>))]
+        [InlineData(typeof(GenericClass<PrivateType[]>))]
+        public void CreateNewWithGenericType(Type type)
+        {
+            var accessor = TypeAccessor.Create(type);
+            Assert.True(accessor.CreateNewSupported);
+            Assert.IsType(type, accessor.CreateNew());
+        }
+
+        [Theory]
+        [InlineData(typeof(GenericClass<int>))]
+        [InlineData(typeof(GenericClass<PrivateType>))]
+        [InlineData(typeof(GenericClass<List<PrivateType>>))]
+        [InlineData(typeof(GenericClass<PrivateType[]>))]
+        public void ReadPropertyOnGenericType(Type type)
+        {
+            var obj = Activator.CreateInstance(type);
+            type.GetProperty("Value").SetValue(obj, 42);
+            var accessor = TypeAccessor.Create(type);
+            Assert.Equal(42, accessor[obj, "Value"]);
+        }
+
+        [Theory]
+        [InlineData(typeof(GenericClass<int>))]
+        [InlineData(typeof(GenericClass<PrivateType>))]
+        [InlineData(typeof(GenericClass<List<PrivateType>>))]
+        [InlineData(typeof(GenericClass<PrivateType[]>))]
+        public void WritePropertyOnGenericType(Type type)
+        {
+            var obj = Activator.CreateInstance(type);
+            var accessor = TypeAccessor.Create(type);
+            accessor[obj, "Value"] = 42;
+            Assert.Equal(42, type.GetProperty("Value").GetValue(obj));
+        }
+
+        public class GenericClass<T>
+        {
+            public int Value { get; set; }
+        }
+
+        private class PrivateType { }
+
         public class HasGetterNoSetter
         {
             public int Foo { get { return 5; } }
