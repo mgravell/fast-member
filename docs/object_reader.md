@@ -27,6 +27,23 @@ using (var reader = ObjectReader.Create(customers, "Id", "Name"))
 
 **The column mappings matter.** Without them, `SqlBulkCopy` matches columns by position, not by name. If the members are in a different order from the table's columns, values end up in the wrong columns, or fail with a confusing conversion error.
 
+## Asynchronous sources
+
+On .NET 8 and later, `CreateAsync` reads from an `IAsyncEnumerable<T>`, without blocking a thread while it waits for each item:
+
+```csharp
+using (var bcp = new SqlBulkCopy(connection))
+await using (var reader = ObjectReader.CreateAsync(GetCustomersAsync(), "Id", "Name"))
+{
+    bcp.DestinationTableName = "Customers";
+    bcp.ColumnMappings.Add("Id", "Id");
+    bcp.ColumnMappings.Add("Name", "Name");
+    await bcp.WriteToServerAsync(reader, cancellationToken);
+}
+```
+
+This reader only supports `ReadAsync`. Anything that uses `Read`, such as `DataTable.Load` or `WriteToServer`, throws `NotSupportedException`.
+
 ## Table-valued parameters
 
 You can pass an `ObjectReader` to SQL Server as a table-valued parameter:

@@ -11,7 +11,7 @@ namespace FastMember
     /// Provides a means of reading a sequence of objects as a data-reader, for example
     /// for use with SqlBulkCopy or other data-base oriented code
     /// </summary>
-    public class ObjectReader : DbDataReader
+    public partial class ObjectReader : DbDataReader
     {
         private IEnumerator source;
         private readonly TypeAccessor accessor;
@@ -36,11 +36,14 @@ namespace FastMember
         /// <param name="source">The sequence of objects to represent</param>
         /// <param name="members">The members that should be exposed to the reader</param>
         public ObjectReader(Type type, IEnumerable source, params string[] members)
+            : this(source == null ? throw new ArgumentOutOfRangeException("source") : members, type)
         {
-            if (source == null) throw new ArgumentOutOfRangeException("source");
+            this.source = source.GetEnumerator();
+        }
 
-            
-
+        // everything except the source, which the caller must supply
+        private ObjectReader(string[] members, Type type)
+        {
             bool allMembers = members == null || members.Length == 0;
 
             this.accessor = TypeAccessor.Create(type);
@@ -96,8 +99,6 @@ namespace FastMember
 
             this.current = null;
             this.memberNames = (string[])members.Clone();
-
-            this.source = source.GetEnumerator();
         }
 
         object current;
@@ -187,7 +188,7 @@ namespace FastMember
             base.Dispose(disposing);
             if (disposing) Shutdown();
         }
-        private void Shutdown()
+        private protected virtual void Shutdown()
         {
             active = false;
             current = null;
