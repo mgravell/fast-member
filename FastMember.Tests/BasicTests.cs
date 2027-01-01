@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using Xunit;
 
@@ -55,6 +56,31 @@ namespace FastMemberTests
             Assert.Equal("B", members[1].Name);
             Assert.Equal("C", members[2].Name);
             Assert.Equal("D", members[3].Name);
+        }
+
+        [Theory]
+        // Separate types prevent the member cache from hiding culture-dependent ordering.
+        [InlineData("en-US", typeof(CultureMembers<int>))]
+        [InlineData("sv-SE", typeof(CultureMembers<string>))]
+        public void GetMembersUsesCultureIndependentOrder(string cultureName, Type type)
+        {
+            var originalCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+                var members = TypeAccessor.Create(type).GetMembers();
+                Assert.Equal(new[] { "Älg", "Zebra" }, members.Select(x => x.Name).ToArray());
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
+        }
+
+        public class CultureMembers<T>
+        {
+            public int Zebra;
+            public int Älg { get; set; }
         }
 
         [Fact]
@@ -301,6 +327,51 @@ namespace FastMemberTests
             object obj = accessor.CreateNew();
             Assert.IsType<HasDefaultCtor>(obj);
         }
+
+        [Theory]
+        [InlineData(typeof(GenericClass<int>))]
+        [InlineData(typeof(GenericClass<PrivateType>))]
+        [InlineData(typeof(GenericClass<List<PrivateType>>))]
+        [InlineData(typeof(GenericClass<PrivateType[]>))]
+        public void CreateNewWithGenericType(Type type)
+        {
+            var accessor = TypeAccessor.Create(type);
+            Assert.True(accessor.CreateNewSupported);
+            Assert.IsType(type, accessor.CreateNew());
+        }
+
+        [Theory]
+        [InlineData(typeof(GenericClass<int>))]
+        [InlineData(typeof(GenericClass<PrivateType>))]
+        [InlineData(typeof(GenericClass<List<PrivateType>>))]
+        [InlineData(typeof(GenericClass<PrivateType[]>))]
+        public void ReadPropertyOnGenericType(Type type)
+        {
+            var obj = Activator.CreateInstance(type);
+            type.GetProperty("Value").SetValue(obj, 42);
+            var accessor = TypeAccessor.Create(type);
+            Assert.Equal(42, accessor[obj, "Value"]);
+        }
+
+        [Theory]
+        [InlineData(typeof(GenericClass<int>))]
+        [InlineData(typeof(GenericClass<PrivateType>))]
+        [InlineData(typeof(GenericClass<List<PrivateType>>))]
+        [InlineData(typeof(GenericClass<PrivateType[]>))]
+        public void WritePropertyOnGenericType(Type type)
+        {
+            var obj = Activator.CreateInstance(type);
+            var accessor = TypeAccessor.Create(type);
+            accessor[obj, "Value"] = 42;
+            Assert.Equal(42, type.GetProperty("Value").GetValue(obj));
+        }
+
+        public class GenericClass<T>
+        {
+            public int Value { get; set; }
+        }
+
+        private class PrivateType { }
 
         public class HasGetterNoSetter
         {
