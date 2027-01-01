@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Authors>Marc Gravell</Authors>
     <Copyright>Copyright © Marc Gravell 2012 onwards</Copyright>
-    <PackageProjectUrl>https://github.com/mgravell/fast-member</PackageProjectUrl>
+    <PackageProjectUrl>https://fastmember.marcgravell.com</PackageProjectUrl>
     <PackageReleaseNotes>https://github.com/mgravell/fast-member/releases</PackageReleaseNotes>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageTags>Reflection;Dynamic;Member;Access</PackageTags>
