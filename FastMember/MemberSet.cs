@@ -106,8 +106,18 @@ namespace FastMember
         /// </summary>
         public bool IsDefined(Type attributeType)
         {
+            return IsDefined(attributeType, inherit: true);
+        }
+
+        /// <summary>
+        /// Determines whether the specified attribute is defined on this member.
+        /// </summary>
+        /// <param name="attributeType">The attribute type to look for.</param>
+        /// <param name="inherit">Whether to search overridden base members for inheritable attributes.</param>
+        public bool IsDefined(Type attributeType, bool inherit)
+        {
             if (attributeType == null) throw new ArgumentNullException(nameof(attributeType));
-            return Attribute.IsDefined(member, attributeType);
+            return Attribute.IsDefined(member, attributeType, inherit);
         }
 
         /// <summary>
