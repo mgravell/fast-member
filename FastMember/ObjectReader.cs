@@ -110,7 +110,9 @@ namespace FastMember
 
         public override DataTable GetSchemaTable()
         {
-            // these are the columns used by DataTable load
+            // These are the columns used by DataTable load, plus those needed by SqlClient for table-valued parameters.
+            // NumericPrecision is deliberately missing, so that SqlClient rejects decimals; if it is present but
+            // empty, they are silently truncated to whole numbers, and we can't know the correct value.
             DataTable table = new DataTable
             {
                 Columns =
@@ -119,10 +121,12 @@ namespace FastMember
                     {"ColumnName", typeof(string)},
                     {"DataType", typeof(Type)},
                     {"ColumnSize", typeof(int)},
-                    {"AllowDBNull", typeof(bool)}
+                    {"AllowDBNull", typeof(bool)},
+                    {"IsKey", typeof(bool)},
+                    {"NumericScale", typeof(short)}
                 }
             };
-            object[] rowData = new object[5];
+            object[] rowData = new object[7];
             for (int i = 0; i < memberNames.Length; i++)
             {
                 rowData[0] = i;
@@ -130,6 +134,8 @@ namespace FastMember
                 rowData[2] = effectiveTypes == null ? typeof(object) : effectiveTypes[i];
                 rowData[3] = -1;
                 rowData[4] = allowNull == null ? true : allowNull[i];
+                rowData[5] = false;
+                rowData[6] = DBNull.Value;
                 table.Rows.Add(rowData);
             }
             return table;
@@ -215,6 +221,7 @@ namespace FastMember
         public override long GetBytes(int i, long fieldOffset, byte[] buffer, int bufferoffset, int length)
         {
             byte[] s = (byte[])this[i];
+            if (buffer == null) return s.Length;
             int available = s.Length - (int)fieldOffset;
             if (available <= 0) return 0;
 
@@ -231,6 +238,7 @@ namespace FastMember
         public override long GetChars(int i, long fieldoffset, char[] buffer, int bufferoffset, int length)
         {
             string s = (string)this[i];
+            if (buffer == null) return s.Length;
             int available = s.Length - (int)fieldoffset;
             if (available <= 0) return 0;
 

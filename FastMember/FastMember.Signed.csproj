@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- This is the implementation. The FastMember package is an unsigned assembly that forwards every
+       type here (see FastMember.Shim). It has to be this way around: on .NET Framework, code compiled
+       against the unsigned 1.x FastMember cannot bind to a strong-named replacement, and no binding
+       redirect can fix that. CompatTests covers it. -->
+  <PropertyGroup>
+    <Description>In .NET reflection is slow... well, kinda slow. If you need access to the members of an arbitrary type, with the type and member-names known only at runtime - then it is frankly hard (especially for DLR types). This library makes such access easy and fast. This package contains the strong-named implementation, which the FastMember package forwards to; either package can be used.</Description>
+    <TargetFrameworks>net461;netstandard2.0;net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>FastMember</RootNamespace>
+    <SignAssembly>true</SignAssembly>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- the ObjectReader overrides are documented by DbDataReader -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>1.5.0</PackageValidationBaselineVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI/PublicAPI.*.txt" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net461'">
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="Microsoft.CSharp" />
+    <PackageReference Include="System.Reflection.Emit" />
+    <PackageReference Include="System.Reflection.Emit.Lightweight" />
+  </ItemGroup>
+</Project>

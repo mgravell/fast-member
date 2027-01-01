@@ -35,9 +35,9 @@ namespace FastMemberTests
                 var summary = BenchmarkRunner.Run<FastMemberPerformance>(new Config());
                 Console.WriteLine();
 				// Display a summary to match the output of the original Performance test
-				foreach (var report in summary.Reports.OrderBy(r => r.Benchmark.Target.MethodDisplayInfo))
+				foreach (var report in summary.Reports.OrderBy(r => r.BenchmarkCase.Descriptor.WorkloadMethodDisplayInfo))
 				{
-					Console.WriteLine("{0}: {1:N2} ns", report.Benchmark.Target.MethodDisplayInfo, report.ResultStatistics.Median);
+					Console.WriteLine("{0}: {1:N2} ns", report.BenchmarkCase.Descriptor.WorkloadMethodDisplayInfo, report.ResultStatistics.Median);
 				}
 				Console.WriteLine();
             }
@@ -123,10 +123,10 @@ namespace FastMemberTests
         {
             public Config()
             {
-                Add(Job.Default.WithLaunchCount(1));
-                Add(StatisticColumn.Median, StatisticColumn.StdDev);
-                Add(CsvExporter.Default, MarkdownExporter.Default, MarkdownExporter.GitHub);
-                Add(new ConsoleLogger());
+                AddJob(Job.Default.WithLaunchCount(1));
+                AddColumn(StatisticColumn.Median, StatisticColumn.StdDev);
+                AddExporter(CsvExporter.Default, MarkdownExporter.Default, MarkdownExporter.GitHub);
+                AddLogger(new ConsoleLogger());
             }
         }
     }
