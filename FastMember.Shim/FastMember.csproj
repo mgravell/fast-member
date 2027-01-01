@@ -8,6 +8,7 @@
     <PackageValidationBaselineVersion>1.5.0</PackageValidationBaselineVersion>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../FastMember/FastMember.Signed.csproj" />
+    <!-- PrivateAssets is so that the generator in that package also applies to users of this one -->
+    <ProjectReference Include="../FastMember/FastMember.Signed.csproj" PrivateAssets="none" />
   </ItemGroup>
 </Project>

@@ -2,3 +2,19 @@ FastMember.Member.IsDefined(System.Type attributeType, bool inherit) -> bool
 FastMember.Member.IsIndexer.get -> bool
 FastMember.Member.HasPublicGetter.get -> bool
 FastMember.Member.HasPublicSetter.get -> bool
+FastMember.GenerateAccessorAttribute
+FastMember.GenerateAccessorAttribute.GenerateAccessorAttribute() -> void
+FastMember.GenerateAccessorAttribute.GenerateAccessorAttribute(System.Type type) -> void
+FastMember.GenerateAccessorAttribute.Type.get -> System.Type
+FastMember.GeneratedAccessorAttribute
+FastMember.GeneratedAccessorAttribute.AccessorType.get -> System.Type
+FastMember.GeneratedAccessorAttribute.GeneratedAccessorAttribute(System.Type accessorType) -> void
+FastMember.GeneratedAccessorAttribute.GeneratedAccessorAttribute(System.Type type, System.Type accessorType) -> void
+FastMember.GeneratedAccessorAttribute.Type.get -> System.Type
+FastMember.GeneratedTypeAccessor
+FastMember.GeneratedTypeAccessor.CannotRead(string name) -> System.Exception
+FastMember.GeneratedTypeAccessor.CannotWrite(string name) -> System.Exception
+FastMember.GeneratedTypeAccessor.GeneratedTypeAccessor(System.Type type) -> void
+FastMember.GeneratedTypeAccessor.NotFound(string name) -> System.Exception
+override sealed FastMember.GeneratedTypeAccessor.GetMembers() -> FastMember.MemberSet
+override sealed FastMember.GeneratedTypeAccessor.GetMembersSupported.get -> bool

@@ -63,7 +63,8 @@ namespace FastMember
                 obj = (TypeAccessor)lookup[type];
                 if (obj != null) return obj;
 
-                obj = CreateNew(type, allowNonPublicAccessors);
+                // generated accessors only have the public members
+                obj = (allowNonPublicAccessors ? null : GeneratedTypeAccessor.TryCreate(type)) ?? CreateNew(type, allowNonPublicAccessors);
 
                 lookup[type] = obj;
                 return obj;
@@ -221,7 +222,7 @@ namespace FastMember
                 {
                     il.Emit(OpCodes.Ldstr, "name");
                     il.Emit(OpCodes.Ldstr, member.Name);
-                    il.Emit(OpCodes.Ldstr, $"The member cannot be {(isGet ? "read" : "written")} on type '{type}'.");
+                    il.Emit(OpCodes.Ldstr, GetCannotAccessMessage(type, isGet));
                     il.Emit(OpCodes.Newobj, outOfRangeCtor);
                     il.Emit(OpCodes.Throw);
                 }
@@ -230,6 +231,7 @@ namespace FastMember
 
         private static readonly ConstructorInfo outOfRangeCtor = typeof(ArgumentOutOfRangeException).GetConstructor(new Type[] { typeof(string), typeof(object), typeof(string) });
         internal static string GetNotFoundMessage(Type type) => $"The member was not found on type '{type}'.";
+        internal static string GetCannotAccessMessage(Type type, bool isGet) => $"The member cannot be {(isGet ? "read" : "written")} on type '{type}'.";
 
         private static readonly MethodInfo strinqEquals = typeof(string).GetMethod("op_Equality", new Type[] { typeof(string), typeof(string) });
 

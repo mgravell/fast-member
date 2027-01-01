@@ -36,4 +36,4 @@ Members of dynamic objects can be read and written, but not listed: `GetMembersS
 
 ## Ahead-of-time compilation
 
-FastMember generates code at runtime, so it doesn't work where that isn't possible, such as native AOT, iOS and Unity IL2CPP. For bulk copy with native AOT, see [Dapper.AOT](https://aot.dapperlib.dev/bulkcopy).
+Where code can't be created at runtime, such as with native AOT, only types with a [generated accessor](generated_accessors.md) can be used. Non-public access is not available.

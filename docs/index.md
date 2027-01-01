@@ -19,6 +19,7 @@ accessor[customer, "Name"] = "Fred";
 
 - [Getting started](getting_started.md): reading and writing members by name
 - [Using `ObjectReader`](object_reader.md): bulk copy, and choosing and ordering columns
+- [Generated accessors](generated_accessors.md): faster startup and access, and native AOT
 - [Limitations](limitations.md): non-public members, structs, dynamic objects and AOT
 - [Upgrading to 2.0](upgrading.md): what changed in the packages
 

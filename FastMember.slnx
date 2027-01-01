@@ -1,7 +1,10 @@
 <Solution>
   <Project Path="FastMember/FastMember.Signed.csproj" />
   <Project Path="FastMember.Shim/FastMember.csproj" />
+  <Project Path="FastMember.Generator/FastMember.Generator.csproj" />
   <Project Path="FastMember.Tests/FastMember.Tests.csproj" />
+  <Project Path="FastMember.Generator.Tests/FastMember.Generator.Tests.csproj" />
+  <Project Path="FastMember.Benchmarks/FastMember.Benchmarks.csproj" />
   <Folder Name="/Compat/">
     <Project Path="FastMember.Tests/Compat/Compat.Signed/Compat.Signed.csproj" />
     <Project Path="FastMember.Tests/Compat/Compat.Unsigned/Compat.Unsigned.csproj" />
@@ -10,6 +13,7 @@
     <File Path="docs/index.md" />
     <File Path="docs/getting_started.md" />
     <File Path="docs/object_reader.md" />
+    <File Path="docs/generated_accessors.md" />
     <File Path="docs/limitations.md" />
     <File Path="docs/upgrading.md" />
   </Folder>

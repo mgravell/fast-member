@@ -1,0 +1,7 @@
+Warning FM0001 5,11: An accessor for 'System.Collections.Generic.List<int>' cannot be generated, so it will be created at runtime: it is defined in another project
+Warning FM0001 6,11: An accessor for 'Open<>' cannot be generated, so it will be created at runtime: it is an open generic type
+Warning FM0001 10,15: An accessor for 'Outer.Private' cannot be generated, so it will be created at runtime: it is not accessible; if it is a class or struct, make it (and any type that contains it) partial
+Warning FM0001 12,1: An accessor for 'RefStruct' cannot be generated, so it will be created at runtime: it is a ref struct
+Warning FM0001 14,1: An accessor for 'Dynamic' cannot be generated, so it will be created at runtime: it is a dynamic type
+Warning FM0001 16,1: An accessor for 'ObsoleteMember' cannot be generated, so it will be created at runtime: 'Value' is obsolete
+Warning FM0001 18,1: An accessor for 'FileLocal' cannot be generated, so it will be created at runtime: it is a file-local type

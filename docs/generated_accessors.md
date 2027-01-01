@@ -1,0 +1,56 @@
+# Generated accessors
+
+FastMember normally creates the code for each type at runtime, the first time that you use it. In C# projects, much of this now happens when you compile instead. That makes the first use much quicker, makes access faster, and allows native AOT.
+
+You need the .NET 8 SDK or later to compile, but the result can target any framework. If the code for a type can't be generated, it is created at runtime as before, with the same behaviour.
+
+## Which types are included
+
+Types are detected if they are defined in the same project, and used directly in one of these ways:
+
+```csharp
+TypeAccessor.Create(typeof(Customer));
+ObjectAccessor.Create(customer);
+ObjectReader.Create(customers); // and CreateAsync
+new ObjectReader(typeof(Customer), customers);
+```
+
+If the type is only known at runtime, or is used from another project, ask for it where it is defined:
+
+```csharp
+[GenerateAccessor]
+public class Customer { /* ... */ }
+
+// or, for example for a specific generic type
+[assembly: GenerateAccessor(typeof(Page<Customer>))]
+```
+
+If you ask for one that can't be generated, warning `FM0001` tells you why.
+
+## Which types are not
+
+These are created at runtime:
+
+- types that are defined in another project or package, unless that project asks for them
+- derived types that aren't included themselves; an accessor is never used for a type that derives from the one it was generated for
+- private types, unless they (and the types that contain them) are `partial`
+- anonymous types, and open generic types
+- structs, and types with `init` or `readonly` members, before .NET 8
+- anything using non-public access, such as `TypeAccessor.Create(type, true)`
+
+## Native AOT
+
+Generated accessors work with native AOT, including with `ObjectReader`. Types without one throw `PlatformNotSupportedException`, so use `[GenerateAccessor]` if there is any doubt. You will still see trimming and AOT warnings for the parts of the library that work at runtime.
+
+## Performance
+
+This compares the two on .NET 10:
+
+| | At runtime | Generated |
+|---|---|---|
+| First use of a type, in a new process | 6.2 ms | 1.4 ms |
+| Read a `string` property | 4.7 ns | 0.8 ns |
+| Read a property by name, from 30 in turn | 5.1 ns | 4.3 ns |
+| Read a row of 4 columns with `ObjectReader` | 37 ns | 17 ns |
+
+The second row is the best case, as the name is a constant. The others are more typical. You can run these yourself, using the `FastMember.Benchmarks` project.
