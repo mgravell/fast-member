@@ -1,5 +1,7 @@
 # FastMember
 
+<img src="assets/fastmember.svg" alt="" width="128" height="128" align="right">
+
 FastMember reads and writes the fields and properties of .NET objects when you only know their names at runtime. Reflection can do this too, but it is comparatively slow. FastMember generates the access code once per type, and then reuses it.
 
 It can also present a sequence of objects as an `IDataReader`, which is useful for `SqlBulkCopy` and `DataTable`.

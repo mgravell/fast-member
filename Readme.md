@@ -2,6 +2,8 @@
 Fast access to .net fields/properties
 =====================================
 
+![FastMember logo](https://raw.githubusercontent.com/mgravell/fast-member/main/FastMember-48.png)
+
 In .NET reflection is slow... well, kinda slow. If you need access to the members of an arbitrary type, with the type and member-names known only at runtime - then it is frankly **hard** (especially for DLR types). This library makes such access easy and fast.
 
 An introduction to the reasons behind fast-member can be found <a href="http://marcgravell.blogspot.com/2012/01/playing-with-your-member.html" target="_blank">on my blog</a>; example usage is simply:
