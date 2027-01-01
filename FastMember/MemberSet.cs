@@ -11,11 +11,16 @@ namespace FastMember
     public sealed class MemberSet : IEnumerable<Member>, IList<Member>
     {
         Member[] members;
-        internal MemberSet(Type type)
+        internal MemberSet(Type type, bool allowNonPublicAccessors)
         {
             const BindingFlags PublicInstance = BindingFlags.Public | BindingFlags.Instance;
-            members = type.GetTypeAndInterfaceProperties(PublicInstance).Cast<MemberInfo>().Concat(type.GetFields(PublicInstance).Cast<MemberInfo>())
-                .OrderBy(x => x.Name, StringComparer.InvariantCulture)
+            var found = type.GetTypeAndInterfaceProperties(PublicInstance).Cast<MemberInfo>().Concat(type.GetFields(PublicInstance)).ToList();
+            if (allowNonPublicAccessors)
+            {
+                var names = new HashSet<string>(found.Select(x => x.Name));
+                found.AddRange(type.GetNonPublicMembers().Where(x => names.Add(x.Name)));
+            }
+            members = found.OrderBy(x => x.Name, StringComparer.InvariantCulture)
                 .Select(member => new Member(member)).ToArray();
         }
         /// <summary>

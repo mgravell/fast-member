@@ -5,6 +5,7 @@
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net48;$(TargetFrameworks)</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- separate projects, referenced below -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Compat/**</DefaultItemExcludes>
   </PropertyGroup>

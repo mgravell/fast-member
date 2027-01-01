@@ -27,6 +27,7 @@ The assembly version will stay at 2.0.0.0 for every 2.x release, so later update
 - `ObjectReader` no longer includes indexers as columns.
 - `Member.CanRead` and `Member.CanWrite` work for fields, rather than throwing `NotSupportedException`.
 - Properties that have a setter but no getter can be written.
+- `TypeAccessor.Create(type, true)` and `ObjectAccessor.Create(obj, true)` include private, internal and protected fields and properties, and `GetMembers` lists them. Before, they only allowed the non-public accessors of public properties.
 
 ## Target frameworks
 
