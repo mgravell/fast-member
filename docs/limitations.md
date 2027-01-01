@@ -2,7 +2,7 @@
 
 ## Non-public members
 
-By default, only public fields and properties are available, using their public getters and setters. Passing `true` also allows the non-public getter or setter of a **public** property:
+By default, only public fields and properties are available, using their public getters and setters. Passing `true` also includes non-public fields and properties, and the non-public getter or setter of a public property:
 
 ```csharp
 // public int Id { get; private set; }
@@ -10,7 +10,9 @@ var accessor = TypeAccessor.Create(typeof(Customer), true);
 accessor[customer, "Id"] = 42;
 ```
 
-This includes auto-properties that have no setter. Fields and properties that are themselves private, internal or protected are not available.
+This includes auto-properties that have no setter, and the private members of base types. If names clash, a public member is used in preference to a non-public one, and then the most derived. Explicit interface implementations and static members are not available.
+
+`ObjectReader` only uses public members.
 
 ## Structs
 

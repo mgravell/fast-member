@@ -47,6 +47,8 @@ namespace FastMember
         /// <summary>
         /// Provides a type-specific accessor, allowing by-name access for all objects of that type
         /// </summary>
+        /// <param name="type">The type to access</param>
+        /// <param name="allowNonPublicAccessors">Whether to include non-public fields and properties, and the non-public accessors of public properties</param>
         /// <remarks>The accessor is cached internally; a pre-existing accessor may be returned</remarks>
         public static TypeAccessor Create(Type type, bool allowNonPublicAccessors)
         {
@@ -251,8 +253,9 @@ namespace FastMember
             /// </summary>
             public override MemberSet GetMembers()
             {
-                return members ?? (members = new MemberSet(Type));
+                return members ?? (members = new MemberSet(Type, AllowNonPublicAccessors));
             }
+            internal virtual bool AllowNonPublicAccessors => false;
         }
         sealed class DelegateAccessor : RuntimeTypeAccessor
         {
@@ -261,17 +264,20 @@ namespace FastMember
             private readonly Action<int, object, object> setter;
             private readonly Func<object> ctor;
             private readonly Type type;
+            private readonly bool allowNonPublicAccessors;
             protected override Type Type
             {
                 get { return type; }
             }
-            public DelegateAccessor(Dictionary<string, int> map, Func<int, object, object> getter, Action<int, object, object> setter, Func<object> ctor, Type type)
+            internal override bool AllowNonPublicAccessors => allowNonPublicAccessors;
+            public DelegateAccessor(Dictionary<string, int> map, Func<int, object, object> getter, Action<int, object, object> setter, Func<object> ctor, Type type, bool allowNonPublicAccessors)
             {
                 this.map = map;
                 this.getter = getter;
                 this.setter = setter;
                 this.ctor = ctor;
                 this.type = type;
+                this.allowNonPublicAccessors = allowNonPublicAccessors;
             }
             public override bool CreateNewSupported { get { return ctor != null; } }
             public override object CreateNew()
@@ -294,6 +300,7 @@ namespace FastMember
                 }
             }
         }
+
         private static bool IsFullyPublic(Type type, PropertyInfo[] props, bool allowNonPublicAccessors)
         {
             if (!type.IsVisible) return false;
@@ -342,13 +349,28 @@ namespace FastMember
             }
             foreach (var field in fields) if (!map.ContainsKey(field.Name)) { map.Add(field.Name, i++); members.Add(field); }
 
+            bool hasNonPublicMembers = false;
+            if (allowNonPublicAccessors)
+            {
+                // these are last so that a public member always wins
+                foreach (var member in type.GetNonPublicMembers())
+                {
+                    if (!map.ContainsKey(member.Name))
+                    {
+                        map.Add(member.Name, i++);
+                        members.Add(member);
+                        hasNonPublicMembers = true;
+                    }
+                }
+            }
+
             ConstructorInfo ctor = null;
             if (type.IsClass && !type.IsAbstract)
             {
                 ctor = type.GetConstructor(Type.EmptyTypes);
             }
             ILGenerator il;
-            if (!IsFullyPublic(type, props, allowNonPublicAccessors))
+            if (hasNonPublicMembers || !IsFullyPublic(type, props, allowNonPublicAccessors))
             {
                 // an interface cannot own a DynamicMethod
                 DynamicMethod NewMethod(string suffix, Type returnType, Type[] args) => type.IsInterface
@@ -370,7 +392,7 @@ namespace FastMember
                     map,
                     (Func<int, object, object>)dynGetter.CreateDelegate(typeof(Func<int, object, object>)),
                     (Action<int, object, object>)dynSetter.CreateDelegate(typeof(Action<int, object, object>)),
-                    dynCtor == null ? null : (Func<object>)dynCtor.CreateDelegate(typeof(Func<object>)), type);
+                    dynCtor == null ? null : (Func<object>)dynCtor.CreateDelegate(typeof(Func<object>)), type, allowNonPublicAccessors);
             }
 
             // note this region is synchronized; only one is being created at a time so we don't need to stress about the builders
