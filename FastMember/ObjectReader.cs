@@ -46,8 +46,8 @@ namespace FastMember
             this.accessor = TypeAccessor.Create(type);
             if (accessor.GetMembersSupported)
             {
-                // Sort members by ordinal first and then by name.
-                var typeMembers = this.accessor.GetMembers().OrderBy(p => p.Ordinal).ToList();
+                // Sort members by ordinal first and then by name. Indexers need arguments, so can't be columns.
+                var typeMembers = this.accessor.GetMembers().Where(p => !p.IsIndexer).OrderBy(p => p.Ordinal).ToList();
 
                 if (allMembers)
                 {

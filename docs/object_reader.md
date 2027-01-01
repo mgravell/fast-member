@@ -47,7 +47,7 @@ Columns are matched **by position**, so list the members in the same order as th
 
 ## Choosing the columns
 
-Pass the member names that you want, in the order that you want them. If you don't pass any, you get every public field and property, ordered by `[Ordinal]` and then by name:
+Pass the member names that you want, in the order that you want them. If you don't pass any, you get every public field and property except indexers, ordered by `[Ordinal]` and then by name:
 
 ```csharp
 public class Customer
