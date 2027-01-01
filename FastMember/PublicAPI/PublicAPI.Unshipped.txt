@@ -1,2 +1,4 @@
 FastMember.Member.IsDefined(System.Type attributeType, bool inherit) -> bool
 FastMember.Member.IsIndexer.get -> bool
+FastMember.Member.HasPublicGetter.get -> bool
+FastMember.Member.HasPublicSetter.get -> bool

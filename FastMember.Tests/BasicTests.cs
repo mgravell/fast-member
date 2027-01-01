@@ -489,6 +489,57 @@ namespace FastMemberTests
             });
         }
 
+        [Theory]
+        [InlineData(false, nameof(MixedAccess.Foo), true, false, true)]
+        [InlineData(true, nameof(MixedAccess.Foo), true, true, true)]
+        [InlineData(false, nameof(MixedAccess.Bar), false, true, true)]
+        [InlineData(true, nameof(MixedAccess.Bar), true, true, true)]
+        [InlineData(false, nameof(MixedAccess.Beta), true, false, false)]
+        [InlineData(true, nameof(MixedAccess.Beta), true, true, false)]
+        [InlineData(false, nameof(MixedAccess.Theta), true, false, false)]
+        [InlineData(true, nameof(MixedAccess.Theta), true, false, false)]
+        public void TestPropertyAccess(bool allowNonPublicAccessors, string name,
+            bool canRead, bool canWrite, bool hasSetter)
+        {
+            var obj = new MixedAccess();
+            var accessor = TypeAccessor.Create(typeof(MixedAccess), allowNonPublicAccessors);
+            var member = accessor.GetMembers().Single(x => x.Name == name);
+            Assert.True(member.CanRead);
+            Assert.Equal(hasSetter, member.CanWrite);
+
+            if (canRead)
+                Assert.Equal(name == nameof(MixedAccess.Theta) ? 5 : 2, accessor[obj, name]);
+            else
+                Assert.Throws<ArgumentOutOfRangeException>(() => { _ = accessor[obj, name]; });
+
+            if (canWrite)
+            {
+                accessor[obj, name] = 3;
+                Assert.Equal(3, TypeAccessor.Create(typeof(MixedAccess), true)[obj, name]);
+            }
+            else
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(() => { accessor[obj, name] = 3; });
+            }
+        }
+
+        [Theory]
+        [InlineData(nameof(MixedAccess.Foo), true, false)]
+        [InlineData(nameof(MixedAccess.Bar), false, true)]
+        [InlineData(nameof(MixedAccess.Beta), true, false)]
+        [InlineData(nameof(MixedAccess.Theta), true, false)]
+        [InlineData(nameof(MixedAccess.Alpha), false, false)]
+        public void TestPublicPropertyAccessorMetadata(string name, bool hasPublicGetter, bool hasPublicSetter)
+        {
+            foreach (var allowNonPublicAccessors in new[] { false, true })
+            {
+                var accessor = TypeAccessor.Create(typeof(MixedAccess), allowNonPublicAccessors);
+                var member = accessor.GetMembers().Single(x => x.Name == name);
+                Assert.Equal(hasPublicGetter, member.HasPublicGetter);
+                Assert.Equal(hasPublicSetter, member.HasPublicSetter);
+            }
+        }
+
         public class ObjectReaderType {
             public int A {get;set;}
             public string B {get;set;}
