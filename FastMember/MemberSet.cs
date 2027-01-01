@@ -14,7 +14,8 @@ namespace FastMember
         internal MemberSet(Type type)
         {
             const BindingFlags PublicInstance = BindingFlags.Public | BindingFlags.Instance;
-            members = type.GetTypeAndInterfaceProperties(PublicInstance).Cast<MemberInfo>().Concat(type.GetFields(PublicInstance).Cast<MemberInfo>()).OrderBy(x => x.Name)
+            members = type.GetTypeAndInterfaceProperties(PublicInstance).Cast<MemberInfo>().Concat(type.GetFields(PublicInstance).Cast<MemberInfo>())
+                .OrderBy(x => x.Name, StringComparer.InvariantCulture)
                 .Select(member => new Member(member)).ToArray();
         }
         /// <summary>
@@ -52,7 +53,7 @@ namespace FastMember
         void ICollection<Member>.CopyTo(Member[] array, int arrayIndex) { members.CopyTo(array, arrayIndex); }
         bool ICollection<Member>.IsReadOnly { get { return true; } }
         int IList<Member>.IndexOf(Member member) { return Array.IndexOf<Member>(members, member); }
-        
+
     }
     /// <summary>
     /// Represents an abstracted view of an individual member defined for a type
@@ -60,6 +61,7 @@ namespace FastMember
     public sealed class Member
     {
         private readonly MemberInfo member;
+        private bool? isIndexer;
         internal Member(MemberInfo member)
         {
             this.member = member;
@@ -105,8 +107,18 @@ namespace FastMember
         /// </summary>
         public bool IsDefined(Type attributeType)
         {
+            return IsDefined(attributeType, inherit: true);
+        }
+
+        /// <summary>
+        /// Determines whether the specified attribute is defined on this member.
+        /// </summary>
+        /// <param name="attributeType">The attribute type to look for.</param>
+        /// <param name="inherit">Whether to search overridden base members for inheritable attributes.</param>
+        public bool IsDefined(Type attributeType, bool inherit)
+        {
             if (attributeType == null) throw new ArgumentNullException(nameof(attributeType));
-            return Attribute.IsDefined(member, attributeType);
+            return Attribute.IsDefined(member, attributeType, inherit);
         }
 
         /// <summary>
@@ -153,6 +165,25 @@ namespace FastMember
                 {
                     case MemberTypes.Property: return ((PropertyInfo)member).CanRead;
                     default: throw new NotSupportedException(member.MemberType.ToString());
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether this member is indexer.
+        /// </summary>
+        public bool IsIndexer
+        {
+            get
+            {
+                switch (member.MemberType)
+                {
+                    case MemberTypes.Property:
+                        if (isIndexer == null)
+                            isIndexer = ((PropertyInfo)member).GetIndexParameters().Length > 0;
+                        return isIndexer.Value; 
+                    default:
+                        return false;
                 }
             }
         }

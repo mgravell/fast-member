@@ -284,8 +284,7 @@ namespace FastMember
         }
         private static bool IsFullyPublic(Type type, PropertyInfo[] props, bool allowNonPublicAccessors)
         {
-            while (type.IsNestedPublic) type = type.DeclaringType;
-            if (!type.IsPublic) return false;
+            if (!type.IsVisible) return false;
 
             if (allowNonPublicAccessors)
             {
@@ -328,8 +327,12 @@ namespace FastMember
             ILGenerator il;
             if (!IsFullyPublic(type, props, allowNonPublicAccessors))
             {
-                DynamicMethod dynGetter = new DynamicMethod(type.FullName + "_get", typeof(object), new Type[] { typeof(int), typeof(object) }, type, true),
-                              dynSetter = new DynamicMethod(type.FullName + "_set", null, new Type[] { typeof(int), typeof(object), typeof(object) }, type, true);
+                // an interface cannot own a DynamicMethod
+                DynamicMethod NewMethod(string suffix, Type returnType, Type[] args) => type.IsInterface
+                    ? new DynamicMethod(type.FullName + suffix, returnType, args, type.Module, true)
+                    : new DynamicMethod(type.FullName + suffix, returnType, args, type, true);
+                DynamicMethod dynGetter = NewMethod("_get", typeof(object), new Type[] { typeof(int), typeof(object) }),
+                              dynSetter = NewMethod("_set", null, new Type[] { typeof(int), typeof(object), typeof(object) });
                 WriteMapImpl(dynGetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, true);
                 WriteMapImpl(dynSetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, false);
                 DynamicMethod dynCtor = null;
