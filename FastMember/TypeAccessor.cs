@@ -122,7 +122,9 @@ namespace FastMember
             il.Emit(OpCodes.Switch, labels);
             il.MarkLabel(fail);
             il.Emit(OpCodes.Ldstr, "name");
-            il.Emit(OpCodes.Newobj, typeof(ArgumentOutOfRangeException).GetConstructor(new Type[] { typeof(string) }));
+            il.Emit(mapField == null ? OpCodes.Ldnull : OpCodes.Ldarg_2); // without a map, DelegateAccessor has already checked the name
+            il.Emit(OpCodes.Ldstr, GetNotFoundMessage(type));
+            il.Emit(OpCodes.Newobj, outOfRangeCtor);
             il.Emit(OpCodes.Throw);
             for (int i = 0; i < labels.Length; i++)
             {
@@ -180,7 +182,7 @@ namespace FastMember
                             WriteField(field);
                         }
                     }
-                    else if (isValid && prop.CanRead && accessor != null)
+                    else if (isValid && accessor != null)
                     {
                         il.Emit(obj);
                         Cast(il, type, true); // cast the input object to the right target type
@@ -213,9 +215,19 @@ namespace FastMember
                         isFail = false;
                     }
                 }
-                if (isFail) il.Emit(OpCodes.Br, fail);
+                if (isFail)
+                {
+                    il.Emit(OpCodes.Ldstr, "name");
+                    il.Emit(OpCodes.Ldstr, member.Name);
+                    il.Emit(OpCodes.Ldstr, $"The member cannot be {(isGet ? "read" : "written")} on type '{type}'.");
+                    il.Emit(OpCodes.Newobj, outOfRangeCtor);
+                    il.Emit(OpCodes.Throw);
+                }
             }
         }
+
+        private static readonly ConstructorInfo outOfRangeCtor = typeof(ArgumentOutOfRangeException).GetConstructor(new Type[] { typeof(string), typeof(object), typeof(string) });
+        internal static string GetNotFoundMessage(Type type) => $"The member was not found on type '{type}'.";
 
         private static readonly MethodInfo strinqEquals = typeof(string).GetMethod("op_Equality", new Type[] { typeof(string), typeof(string) });
 
@@ -272,30 +284,41 @@ namespace FastMember
                 {
                     int index;
                     if (map.TryGetValue(name, out index)) return getter(index, target);
-                    else throw new ArgumentOutOfRangeException("name");
+                    else throw new ArgumentOutOfRangeException(nameof(name), name, GetNotFoundMessage(type));
                 }
                 set
                 {
                     int index;
                     if (map.TryGetValue(name, out index)) setter(index, target, value);
-                    else throw new ArgumentOutOfRangeException("name");
+                    else throw new ArgumentOutOfRangeException(nameof(name), name, GetNotFoundMessage(type));
                 }
             }
         }
         private static bool IsFullyPublic(Type type, PropertyInfo[] props, bool allowNonPublicAccessors)
         {
             if (!type.IsVisible) return false;
+            if (IsCollectible(type)) return false; // our assembly isn't collectible, so can't refer to it
 
             if (allowNonPublicAccessors)
             {
                 for (int i = 0; i < props.Length; i++)
                 {
-                    if (props[i].GetGetMethod(true) != null && props[i].GetGetMethod(false) == null) return false; // non-public getter
-                    if (props[i].GetSetMethod(true) != null && props[i].GetSetMethod(false) == null) return false; // non-public setter
+                    // either non-public, or missing, in which case we might use the (private) backing field
+                    if (props[i].GetGetMethod(false) == null || props[i].GetSetMethod(false) == null) return false;
                 }
             }
 
             return true;
+        }
+
+        private static bool IsCollectible(Type type)
+        {
+#if NET
+            return type.IsCollectible;
+#else
+            // can't ask, but a dynamic assembly might be
+            return type.Assembly.IsDynamic || (type.IsGenericType && type.GetGenericArguments().Any(IsCollectible));
+#endif
         }
         static TypeAccessor CreateNew(Type type, bool allowNonPublicAccessors)
         {

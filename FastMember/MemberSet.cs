@@ -139,31 +139,33 @@ namespace FastMember
         /// <remarks>Reports the setter's visibility independently of the accessor's settings or backing field access. This is always false for fields, which have no setter.</remarks>
         public bool HasPublicSetter => member is PropertyInfo property && property.GetSetMethod() != null;
 
-		/// <summary>
-		/// Property Can Write
-		/// </summary>
-		public bool CanWrite
+        /// <summary>
+        /// Whether this member can be written: a property with a setter (public or not), or a field that is not readonly.
+        /// </summary>
+        public bool CanWrite
         {
             get
             {
-                switch (member.MemberType)
+                switch (member)
                 {
-                    case MemberTypes.Property: return ((PropertyInfo)member).CanWrite;
+                    case PropertyInfo property: return property.CanWrite;
+                    case FieldInfo f: return !f.IsInitOnly;
                     default: throw new NotSupportedException(member.MemberType.ToString());
                 }
             }
         }
 
         /// <summary>
-        /// Property Can Read
+        /// Whether this member can be read: a property with a getter (public or not), or a field.
         /// </summary>
         public bool CanRead
         {
             get
             {
-                switch (member.MemberType)
+                switch (member)
                 {
-                    case MemberTypes.Property: return ((PropertyInfo)member).CanRead;
+                    case PropertyInfo property: return property.CanRead;
+                    case FieldInfo _: return true;
                     default: throw new NotSupportedException(member.MemberType.ToString());
                 }
             }

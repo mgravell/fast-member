@@ -21,6 +21,13 @@ Libraries compiled against `FastMember.Signed` 1.x need a binding redirect to 2.
 
 The assembly version will stay at 2.0.0.0 for every 2.x release, so later updates won't need another change.
 
+## Behaviour changes
+
+- `ObjectReader` checks the columns when it is created. It throws if you name a member that doesn't exist, or if the type has no members to use as columns, such as `long` or `object`. Before, this failed later, or silently gave you no data.
+- `ObjectReader` no longer includes indexers as columns.
+- `Member.CanRead` and `Member.CanWrite` work for fields, rather than throwing `NotSupportedException`.
+- Properties that have a setter but no getter can be written.
+
 ## Target frameworks
 
 The packages target .NET Framework 4.6.1, .NET Standard 2.0, .NET 8 and .NET 10. The .NET Core 2.0 build has gone, and older versions of .NET Core and .NET now use the .NET Standard 2.0 build.

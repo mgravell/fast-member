@@ -54,6 +54,8 @@ namespace FastMember
 
                 if (allMembers)
                 {
+                    if (typeMembers.Count == 0) throw new InvalidOperationException($"Type '{type}' has no public fields or properties to use as columns. For a sequence of simple values, wrap each value in an object; for a sequence of a base type, such as object, specify the actual type.");
+
                     members = new string[typeMembers.Count];
                     for (int i = 0; i < members.Length; i++)
                     {
@@ -66,12 +68,13 @@ namespace FastMember
                 for (int i = 0; i < members.Length; i++)
                 {
                     Type memberType = null;
-                    bool allowNull = true;
+                    bool allowNull = true, found = false;
                     string hunt = members[i];
                     foreach (var member in typeMembers)
                     {
                         if (member.Name == hunt)
                         {
+                            found = true;
                             if (memberType == null)
                             {
                                 var tmp = member.Type;
@@ -88,6 +91,7 @@ namespace FastMember
                             }
                         }
                     }
+                    if (!found) throw new ArgumentOutOfRangeException(nameof(members), hunt, TypeAccessor.GetNotFoundMessage(type));
                     this.allowNull[i] = allowNull;
                     this.effectiveTypes[i] = memberType ?? typeof(object);
                 }
