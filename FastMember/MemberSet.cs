@@ -130,13 +130,13 @@ namespace FastMember
         /// <summary>
         /// Whether this member is a property with a public getter.
         /// </summary>
-        /// <remarks>Reports the getter's visibility independently of the accessor's settings.</remarks>
+        /// <remarks>Reports the getter's visibility independently of the accessor's settings. This is always false for fields, which have no getter.</remarks>
         public bool HasPublicGetter => member is PropertyInfo property && property.GetGetMethod() != null;
 
         /// <summary>
         /// Whether this member is a property with a public setter.
         /// </summary>
-        /// <remarks>Reports the setter's visibility independently of the accessor's settings or backing field access.</remarks>
+        /// <remarks>Reports the setter's visibility independently of the accessor's settings or backing field access. This is always false for fields, which have no setter.</remarks>
         public bool HasPublicSetter => member is PropertyInfo property && property.GetSetMethod() != null;
 
 		/// <summary>
