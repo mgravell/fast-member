@@ -7,6 +7,7 @@
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <PackageTags>Reflection;Dynamic;Member;Access</PackageTags>
     <PackageReadmeFile>Readme.md</PackageReadmeFile>
+    <PackageIcon>FastMember.png</PackageIcon>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/mgravell/fast-member</RepositoryUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
