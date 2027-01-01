@@ -110,7 +110,9 @@ namespace FastMember
 
         public override DataTable GetSchemaTable()
         {
-            // these are the columns used by DataTable load
+            // These are the columns used by DataTable load, plus those needed by SqlClient for table-valued parameters.
+            // NumericPrecision is deliberately missing, so that SqlClient rejects decimals; if it is present but
+            // empty, they are silently truncated to whole numbers, and we can't know the correct value.
             DataTable table = new DataTable
             {
                 Columns =
@@ -120,10 +122,11 @@ namespace FastMember
                     {"DataType", typeof(Type)},
                     {"ColumnSize", typeof(int)},
                     {"AllowDBNull", typeof(bool)},
-                    {"IsKey", typeof (bool)}
+                    {"IsKey", typeof(bool)},
+                    {"NumericScale", typeof(short)}
                 }
             };
-            object[] rowData = new object[6];
+            object[] rowData = new object[7];
             for (int i = 0; i < memberNames.Length; i++)
             {
                 rowData[0] = i;
@@ -132,6 +135,7 @@ namespace FastMember
                 rowData[3] = -1;
                 rowData[4] = allowNull == null ? true : allowNull[i];
                 rowData[5] = false;
+                rowData[6] = DBNull.Value;
                 table.Rows.Add(rowData);
             }
             return table;

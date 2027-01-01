@@ -27,6 +27,24 @@ using (var reader = ObjectReader.Create(customers, "Id", "Name"))
 
 **The column mappings matter.** Without them, `SqlBulkCopy` matches columns by position, not by name. If the members are in a different order from the table's columns, values end up in the wrong columns, or fail with a confusing conversion error.
 
+## Table-valued parameters
+
+You can pass an `ObjectReader` to SQL Server as a table-valued parameter:
+
+```csharp
+using (var reader = ObjectReader.Create(customers, "Id", "Name"))
+{
+    var param = command.Parameters.Add("@customers", SqlDbType.Structured);
+    param.TypeName = "dbo.CustomerList";
+    param.Value = reader;
+    command.ExecuteNonQuery();
+}
+```
+
+Columns are matched **by position**, so list the members in the same order as the columns in the table type.
+
+**`decimal` and enum members don't work this way.** For a `decimal`, SQL Server's client needs to know the precision and scale, and fails with "Column 'NumericPrecision' does not belong to table". Load the reader into a `DataTable` first, as above, and pass that as the value instead. For an enum, expose a property of the underlying type.
+
 ## Choosing the columns
 
 Pass the member names that you want, in the order that you want them. If you don't pass any, you get every public field and property, ordered by `[Ordinal]` and then by name:
