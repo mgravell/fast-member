@@ -5,7 +5,7 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # deliberately old: these stand in for libraries compiled against 1.x (see Compat)
+      # deliberately old: these stand in for libraries compiled against 1.x (see FastMember.Tests/Compat)
       - dependency-name: "FastMember*"
       # shipped dependencies: moving these raises the floor for every consumer
       - dependency-name: Microsoft.CSharp

@@ -5,11 +5,13 @@
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net48;$(TargetFrameworks)</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
+    <!-- separate projects, referenced below -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Compat/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../FastMember.Shim/FastMember.csproj" />
-    <ProjectReference Include="../Compat/Compat.Signed/Compat.Signed.csproj" />
-    <ProjectReference Include="../Compat/Compat.Unsigned/Compat.Unsigned.csproj" />
+    <ProjectReference Include="Compat/Compat.Signed/Compat.Signed.csproj" />
+    <ProjectReference Include="Compat/Compat.Unsigned/Compat.Unsigned.csproj" />
     <PackageReference Include="BenchmarkDotNet" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>

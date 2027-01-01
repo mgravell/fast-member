@@ -3,7 +3,7 @@
   <Project Path="FastMember.Shim/FastMember.csproj" />
   <Project Path="FastMember.Tests/FastMember.Tests.csproj" />
   <Folder Name="/Compat/">
-    <Project Path="Compat/Compat.Signed/Compat.Signed.csproj" />
-    <Project Path="Compat/Compat.Unsigned/Compat.Unsigned.csproj" />
+    <Project Path="FastMember.Tests/Compat/Compat.Signed/Compat.Signed.csproj" />
+    <Project Path="FastMember.Tests/Compat/Compat.Unsigned/Compat.Unsigned.csproj" />
   </Folder>
 </Solution>
