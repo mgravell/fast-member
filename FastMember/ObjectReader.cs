@@ -221,6 +221,7 @@ namespace FastMember
         public override long GetBytes(int i, long fieldOffset, byte[] buffer, int bufferoffset, int length)
         {
             byte[] s = (byte[])this[i];
+            if (buffer == null) return s.Length;
             int available = s.Length - (int)fieldOffset;
             if (available <= 0) return 0;
 
@@ -237,6 +238,7 @@ namespace FastMember
         public override long GetChars(int i, long fieldoffset, char[] buffer, int bufferoffset, int length)
         {
             string s = (string)this[i];
+            if (buffer == null) return s.Length;
             int available = s.Length - (int)fieldoffset;
             if (available <= 0) return 0;
 
