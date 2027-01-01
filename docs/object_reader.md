@@ -82,5 +82,5 @@ Members without `[Ordinal]` come before those with it, so it is best to use it o
 ## Things to know
 
 - `null` is reported as `DBNull.Value`.
-- The columns come from the declared type of the sequence. A `List<object>` has no columns, whatever it contains. In that case, use the constructor that takes a type: `new ObjectReader(typeof(Customer), list)`.
+- The columns come from the declared type of the sequence. A `List<object>` has no columns, whatever it contains, so it throws `InvalidOperationException`. In that case, use the constructor that takes a type: `new ObjectReader(typeof(Customer), list)`.
 - It needs objects with members, so a list of `int` or `string` won't work. Wrap the values first: `values.Select(x => new { Value = x })`.
