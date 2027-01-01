@@ -47,3 +47,6 @@ using(var reader = ObjectReader.Create(data, "Id", "Name", "Description"))
 ### Ahead of Time
 Library emits IL code during runtime. Will not work in constrained Ahead of Time environments. Xamarin iOS and Unity IL2CPP are such.
 
+### Packages
+
+From 2.0, `FastMember.Signed` contains the strong-named implementation, and `FastMember` forwards to it. Existing code compiled against either package keeps working, and both share the same types. On .NET Framework, code compiled against `FastMember.Signed` 1.x needs the usual binding redirect to 2.0.0.0.

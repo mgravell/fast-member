@@ -1,0 +1,82 @@
+# Publishes FastMember and FastMember.Signed to nuget.org when a GitHub Release is published.
+#
+# Auth is NuGet Trusted Publishing (OIDC), so no API key is stored. It relies on:
+#   - a trusted publishing policy on nuget.org: owner mgravell, repository fast-member,
+#     workflow release.yml, environment release, packages FastMember*
+#   - a GitHub environment named "release"
+#   - a NUGET_USER secret holding the nuget.org profile name
+#
+# The version comes from version.json plus commit height, not from the tag. Take the tag from the
+# run summary of a green main build; any mismatch fails here rather than publishing.
+#
+# Actions are pinned by SHA because tags are mutable and this job can publish. Dependabot moves them.
+name: Release
+
+on:
+  release:
+    types: [ published ]
+  # dry run: everything except the tag check and the push
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write # for the OIDC exchange with nuget.org
+      contents: read
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0 # full history, for versioning
+    - name: Setup .NET
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: |
+          8.0.x
+          10.0.x
+          11.0.x
+    - name: Verify tag matches computed version
+      if: github.event_name == 'release'
+      env:
+        TAG_NAME: ${{ github.event.release.tag_name }}
+      run: |
+        dotnet tool restore
+        computed=$(dotnet nbgv get-version --variable NuGetPackageVersion | tr -d '[:space:]')
+        tag="${TAG_NAME#v}"
+        if [ "$computed" != "$tag" ]; then
+          echo "::error::Tag '$tag' does not match the computed version '$computed'"
+          exit 1
+        fi
+        echo "Publishing \`$computed\`" >> "$GITHUB_STEP_SUMMARY"
+    - name: Build
+      run: dotnet build FastMember.slnx -c Release
+    - name: Test
+      run: dotnet test --solution FastMember.slnx -c Release --no-build
+    - name: Pack
+      run: dotnet pack FastMember.slnx -c Release --no-build -o nupkgs
+    # so the packages survive even if the push fails
+    - name: Attach packages to this run
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: packages
+        path: nupkgs/*.nupkg
+    - name: NuGet login (OIDC to temporary API key)
+      if: github.event_name == 'release'
+      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+      id: login
+      with:
+        user: ${{ secrets.NUGET_USER }}
+    # FastMember depends on FastMember.Signed, so that goes first
+    - name: Push to nuget.org
+      if: github.event_name == 'release'
+      env:
+        NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+      run: |
+        for p in nupkgs/FastMember.Signed.*.nupkg nupkgs/FastMember.[0-9]*.nupkg; do
+          dotnet nuget push "$p" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        done

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.ComponentModel;
+#if NETFRAMEWORK
 using System.Security.Permissions;
+#endif
 
 /* Change history:
  * 20 Apr 2007  Marc Gravell    Rollback dictionary on error;
@@ -46,9 +48,11 @@ namespace Hyper.ComponentModel {
                 return descriptor;
             }
         }
+#if NETFRAMEWORK
 #pragma warning disable CS0618, CS0612
         [ReflectionPermission( SecurityAction.Assert, Flags = ReflectionPermissionFlag.AllFlags)]
 #pragma warning restore CS0618, CS0612
+#endif
         private ICustomTypeDescriptor BuildDescriptor(Type objectType)
         {
             // NOTE: "descriptors" already locked here
