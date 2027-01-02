@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: weekly
     ignore:
+      # these set the oldest .NET SDK that can use the generator (see Directory.Packages.props)
+      - dependency-name: Microsoft.CodeAnalysis.CSharp
+      - dependency-name: Microsoft.CodeAnalysis.CSharp.Workspaces
       # shipped dependencies: moving these raises the floor for every consumer
       - dependency-name: Microsoft.CSharp
       - dependency-name: "System.Reflection.Emit*"
