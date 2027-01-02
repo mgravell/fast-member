@@ -16,6 +16,19 @@ namespace FastMember
         private static IDictionary<string, object?> AsDictionary(object target) => target as IDictionary<string, object?>
             ?? throw new PlatformNotSupportedException($"Dynamic objects of type '{target?.GetType()}' are not supported, because code can't be created at runtime on this platform.");
 
+        // There is no reliable way to ask most dynamic objects whether they have a member
+        private static IDictionary<string, object?> AsExpando(object target)
+        {
+            if (target == null) throw new ArgumentNullException(nameof(target));
+            return target as System.Dynamic.ExpandoObject ?? throw new NotSupportedException($"TryGet and TrySet are not supported for dynamic objects of type '{target.GetType()}', only for ExpandoObject.");
+        }
+        internal static bool TryGetValue(string name, object target, out object? value) => AsExpando(target).TryGetValue(name, out value);
+        internal static bool TrySetValue(string name, object target, object? value)
+        {
+            AsExpando(target)[name] = value; // any name is valid
+            return true;
+        }
+
         private const string Justification = "Dynamic objects provide their own members";
 
         [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Justification)]

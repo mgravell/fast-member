@@ -19,6 +19,18 @@ namespace FastMember
         /// </summary>
         public abstract object Target { get; }
         /// <summary>
+        /// Get the value of a named member for the underlying object, if there is a member with that name that can be read
+        /// </summary>
+        /// <returns>Whether the value was read; this is false only because of the name</returns>
+        /// <exception cref="NotSupportedException">The object is a dynamic object other than <see cref="ExpandoObject"/>.</exception>
+        public virtual bool TryGet(string name, out object? value) => throw new NotSupportedException();
+        /// <summary>
+        /// Set the value of a named member for the underlying object, if there is a member with that name that can be written
+        /// </summary>
+        /// <returns>Whether the value was written; this is false only because of the name, so a value of the wrong type is an exception as usual</returns>
+        /// <exception cref="NotSupportedException">The object is a dynamic object other than <see cref="ExpandoObject"/>.</exception>
+        public virtual bool TrySet(string name, object? value) => throw new NotSupportedException();
+        /// <summary>
         /// Use the target types definition of equality
         /// </summary>
         public override bool Equals(object? obj)
@@ -87,6 +99,8 @@ namespace FastMember
                 get { return accessor[target, name]; }
                 set { accessor[target, name] = value; }
             }
+            public override bool TryGet(string name, out object? value) => accessor.TryGet(target, name, out value);
+            public override bool TrySet(string name, object? value) => accessor.TrySet(target, name, value);
             public override object Target
             {
                 get { return target; }
@@ -108,6 +122,8 @@ namespace FastMember
                 get { return CallSiteCache.GetValue(name, target); }
                 set { CallSiteCache.SetValue(name, target, value); }
             }
+            public override bool TryGet(string name, out object? value) => CallSiteCache.TryGetValue(name, target, out value);
+            public override bool TrySet(string name, object? value) => CallSiteCache.TrySetValue(name, target, value);
 
         }
     }

@@ -37,6 +37,16 @@ namespace A.B
                         }
                     }
                 }
+
+                protected override bool CanAccess(string name, bool isWrite)
+                {
+                    switch (name)
+                    {
+                        case "Value":
+                            return true;
+                        default: return false;
+                    }
+                }
             }
         }
     }
@@ -76,6 +86,17 @@ namespace A.B
                         case "Y": global::System.Runtime.CompilerServices.Unsafe.Unbox<global::A.B.Pair>(target).Y = (int)value; break;
                         default: throw NotFound(name);
                     }
+                }
+            }
+
+            protected override bool CanAccess(string name, bool isWrite)
+            {
+                switch (name)
+                {
+                    case "X":
+                    case "Y":
+                        return true;
+                    default: return false;
                 }
             }
         }

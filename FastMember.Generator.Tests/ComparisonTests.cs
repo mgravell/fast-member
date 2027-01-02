@@ -133,6 +133,7 @@ namespace FastMember.Generator.Tests
             foreach (var target in new[] { create(), null, "wrong" })
             {
                 Add($"get from {target ?? "null"}", () => accessor[target, member]);
+                Add($"try get from {target ?? "null"}", () => (accessor.TryGet(target, member, out var value), Describe(() => value)));
             }
 
             var values = new object[] { null, 42, 42L, 42M, "text", DayOfWeek.Monday, new DateTime(2027, 1, 2), new[] { 3 }, (5, "y"), new List<object> { 1 }, new List<int>(), new List<string>(),
@@ -141,6 +142,7 @@ namespace FastMember.Generator.Tests
             {
                 var target = create();
                 Add($"set to {value ?? "null"}", () => { accessor[target, member] = value; return null; });
+                Add($"try set to {value ?? "null"}", () => accessor.TrySet(target, member, value));
                 // to check that only this has changed
                 foreach (var name in names) Add($"then get {name}", () => accessor[target, name]);
             }

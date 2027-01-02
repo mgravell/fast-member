@@ -97,6 +97,17 @@ namespace FastMember.Generator
             code.Close().Close();
             code.Close();
 
+            code.Line();
+            code.Line("protected override bool CanAccess(string name, bool isWrite)").Open();
+            code.Line("switch (name)").Open();
+            foreach (var group in model.Members.GroupBy(x => (CanRead: x.Read != AccessKind.None, CanWrite: x.Write != AccessKind.None)))
+            {
+                foreach (var member in group) code.Line($"case {Literal(member)}:");
+                code.Line($"    return {(group.Key.CanRead ? group.Key.CanWrite ? "true" : "!isWrite" : group.Key.CanWrite ? "isWrite" : "false")};");
+            }
+            code.Line("default: return false;");
+            code.Close().Close();
+
             if (model.Create == AccessKind.Unsafe)
             {
                 code.Line();

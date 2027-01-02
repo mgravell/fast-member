@@ -36,5 +36,16 @@ namespace FastMember.Generated
                 }
             }
         }
+
+        protected override bool CanAccess(string name, bool isWrite)
+        {
+            switch (name)
+            {
+                case "Id":
+                case "Value":
+                    return true;
+                default: return false;
+            }
+        }
     }
 }

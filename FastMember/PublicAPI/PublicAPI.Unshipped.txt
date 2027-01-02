@@ -21,3 +21,9 @@ override sealed FastMember.GeneratedTypeAccessor.GetMembers() -> FastMember.Memb
 override sealed FastMember.GeneratedTypeAccessor.GetMembersSupported.get -> bool
 static FastMember.ObjectAccessor.Create(object! target, bool allowNonPublicAccessors, bool ignoreCase) -> FastMember.ObjectAccessor!
 static FastMember.TypeAccessor.Create(System.Type! type, bool allowNonPublicAccessors, bool ignoreCase) -> FastMember.TypeAccessor!
+virtual FastMember.ObjectAccessor.TryGet(string! name, out object? value) -> bool
+virtual FastMember.ObjectAccessor.TrySet(string! name, object? value) -> bool
+virtual FastMember.TypeAccessor.TryGet(object! target, string! name, out object? value) -> bool
+virtual FastMember.TypeAccessor.TrySet(object! target, string! name, object? value) -> bool
+virtual FastMember.TypeAccessor.CanAccess(string! name, bool isWrite) -> bool
+override FastMember.TypeAccessor.RuntimeTypeAccessor.CanAccess(string! name, bool isWrite) -> bool

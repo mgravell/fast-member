@@ -42,6 +42,21 @@ namespace FastMember.Generated
                 }
             }
         }
+
+        protected override bool CanAccess(string name, bool isWrite)
+        {
+            switch (name)
+            {
+                case "Id":
+                case "Name":
+                case "Balance":
+                    return true;
+                case "Orders":
+                case "Version":
+                    return !isWrite;
+                default: return false;
+            }
+        }
     }
 }
 
@@ -81,6 +96,17 @@ namespace FastMember.Generated
                     case "Line": { var typed = ((global::Order)target); var typedValue = (int)value; UnsafeField1(typed) = typedValue; break; }
                     default: throw NotFound(name);
                 }
+            }
+        }
+
+        protected override bool CanAccess(string name, bool isWrite)
+        {
+            switch (name)
+            {
+                case "Id":
+                case "Line":
+                    return true;
+                default: return false;
             }
         }
 
@@ -125,6 +151,17 @@ namespace FastMember.Generated
                     case "Y": global::System.Runtime.CompilerServices.Unsafe.Unbox<global::Point>(target).Y = (int)value; break;
                     default: throw NotFound(name);
                 }
+            }
+        }
+
+        protected override bool CanAccess(string name, bool isWrite)
+        {
+            switch (name)
+            {
+                case "X":
+                case "Y":
+                    return true;
+                default: return false;
             }
         }
     }

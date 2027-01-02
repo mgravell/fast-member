@@ -40,6 +40,19 @@ partial class Model
             }
         }
 
+        protected override bool CanAccess(string name, bool isWrite)
+        {
+            switch (name)
+            {
+                case "Name":
+                case "Description":
+                case "Items":
+                case "Count":
+                    return true;
+                default: return false;
+            }
+        }
+
         [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
         private static extern global::Model UnsafeCreate();
 

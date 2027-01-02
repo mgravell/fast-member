@@ -36,6 +36,18 @@ namespace FastMember.Generated
                 }
             }
         }
+
+        protected override bool CanAccess(string name, bool isWrite)
+        {
+            switch (name)
+            {
+                case "Virtual":
+                    return !isWrite;
+                case "Same":
+                    return true;
+                default: return false;
+            }
+        }
     }
 }
 
@@ -73,6 +85,18 @@ namespace FastMember.Generated
                     case "Value": ((global::IBase)(global::IDerived)target).Value = (int)value; break;
                     default: throw NotFound(name);
                 }
+            }
+        }
+
+        protected override bool CanAccess(string name, bool isWrite)
+        {
+            switch (name)
+            {
+                case "Other":
+                    return !isWrite;
+                case "Value":
+                    return true;
+                default: return false;
             }
         }
     }
