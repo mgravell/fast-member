@@ -69,7 +69,7 @@ namespace FastMember.Generator.Tests.Types
     [GenerateAccessor] public class Empty { }
     [GenerateAccessor] public abstract class Abstract { public int Value { get; set; } public abstract string Overridden { get; set; } }
     [GenerateAccessor] public class NoDefaultConstructor { public NoDefaultConstructor(int value) => Value = value; public int Value { get; set; } }
-    [GenerateAccessor] public class PrivateConstructor { private PrivateConstructor() { } public int Value { get; set; } }
+    [GenerateAccessor] public class PrivateConstructor { private PrivateConstructor() { } public static object Create() => new PrivateConstructor(); public int Value { get; set; } }
     [GenerateAccessor] internal class Internal { public int Value { get; set; } = 1; internal class Nested { public int Value { get; set; } = 2; } }
     [GenerateAccessor] public class ThrowingConstructor { public ThrowingConstructor() => throw new InvalidTimeZoneException("ctor"); }
 

@@ -11,6 +11,7 @@ namespace FastMemberTests
 {
     public class RegressionTests
     {
+        [GenerateAccessor]
         public class GetOnly
         {
             public int Value { get; } = 5;
@@ -20,7 +21,8 @@ namespace FastMemberTests
             public int GetHidden() => hidden;
         }
 
-        private class PrivateGetOnly : GetOnly { }
+        [GenerateAccessor]
+        internal class PrivateGetOnly : GetOnly { }
 
         public class Fields
         {
@@ -31,6 +33,7 @@ namespace FastMemberTests
         [Fact] // #87
         public void NonPublicAccessCanWriteGetOnlyAutoProperty()
         {
+            Requires.RuntimeCode();
             var obj = new GetOnly();
             var accessor = TypeAccessor.Create(typeof(GetOnly), true);
             accessor[obj, "Value"] = 42;
@@ -46,6 +49,7 @@ namespace FastMemberTests
         [InlineData(typeof(PrivateGetOnly), false)]
         public void CanWriteWriteOnlyProperty(Type type, bool allowNonPublicAccessors)
         {
+            Requires.RuntimeCode(when: allowNonPublicAccessors);
             var obj = (GetOnly)Activator.CreateInstance(type);
             TypeAccessor.Create(type, allowNonPublicAccessors)[obj, "WriteOnly"] = 43;
             Assert.Equal(43, obj.GetHidden());
@@ -56,6 +60,7 @@ namespace FastMemberTests
         [InlineData(AssemblyBuilderAccess.RunAndCollect)]
         public void CanUseTypesFromDynamicAssemblies(AssemblyBuilderAccess access)
         {
+            Requires.RuntimeCode();
             var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("dynamic_" + access), access);
             var builder = assembly.DefineDynamicModule("module").DefineType("Foo", TypeAttributes.Public);
             builder.DefineField("Value", typeof(int), FieldAttributes.Public);
@@ -111,6 +116,7 @@ namespace FastMemberTests
         [Fact] // #39, #67
         public void ReaderNeedsColumns()
         {
+            Requires.RuntimeCode();
             Assert.Contains("System.Int64", Assert.Throws<InvalidOperationException>(() => ObjectReader.Create(new long[] { 1, 2 })).Message);
             Assert.Throws<InvalidOperationException>(() => ObjectReader.Create(new List<object> { new Fields() }));
 
@@ -131,6 +137,7 @@ namespace FastMemberTests
         [Fact] // #38
         public void FileVersionIsComplete()
         {
+            Assert.SkipUnless(Requires.CanCreateCode, "There is no separate assembly with native AOT");
             var version = FileVersionInfo.GetVersionInfo(typeof(TypeAccessor).Assembly.Location).FileVersion;
             Assert.Equal(4, version.Split('.').Length);
         }

@@ -13,7 +13,7 @@ namespace FastMemberTests
         [Fact]
         public void DefaultLookupRequiresExactCaseForAnUnambiguousName()
         {
-            var accessor = ObjectAccessor.Create(new { Name = "original" });
+            var accessor = ObjectAccessor.Create(new SingleName { Name = "original" });
 
             Assert.Equal("original", accessor["Name"]);
             Assert.Throws<ArgumentOutOfRangeException>(() => { _ = accessor["name"]; });
@@ -97,6 +97,7 @@ namespace FastMemberTests
         [Fact]
         public void IgnoreCaseRespectsNonPublicAccessorSetting()
         {
+            Requires.RuntimeCode();
             var target = new PublicNames();
             var publicOnly = TypeAccessor.Create(typeof(PublicNames), false, ignoreCase: true);
             var nonPublic = TypeAccessor.Create(typeof(PublicNames), true, ignoreCase: true);
@@ -130,8 +131,10 @@ namespace FastMemberTests
             Assert.Throws<NotSupportedException>(() => ObjectAccessor.Create(new CustomDynamic(), false, ignoreCase: true));
         }
 
+        internal sealed class SingleName { public string Name { get; set; } }
         private sealed class CustomDynamic : DynamicObject { }
 
+        [GenerateAccessor]
         public sealed class PublicNames
         {
             public string Name { get; set; }
@@ -140,7 +143,8 @@ namespace FastMemberTests
             public int Locked { get; private set; }
         }
 
-        private sealed class PrivateNames
+        [GenerateAccessor]
+        internal sealed class PrivateNames
         {
             public string Name { get; set; }
             public string name { get; set; }
