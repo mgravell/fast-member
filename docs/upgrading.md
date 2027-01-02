@@ -1,25 +1,28 @@
 # Upgrading to 2.0
 
-There are two packages, as before. You can stay with the one that you already use, and your code doesn't need to change.
+Your code probably doesn't need to change, but it does need to be recompiled.
 
-## The packages now share their types
+## There is now one package, and it is strong-named
 
-In 1.x, `FastMember` and `FastMember.Signed` were separate copies of the same code, with different types. From 2.0, `FastMember.Signed` contains the code, and `FastMember` forwards to it. If your application uses one and a library uses the other, they now work with the same types.
+In 1.x there were two packages: `FastMember`, and `FastMember.Signed`, which was strong-named. From 2.0, `FastMember` is strong-named, and `FastMember.Signed` is no longer updated.
 
-`FastMember` is still not strong-named, so that libraries compiled against 1.x can load it on .NET Framework.
+- **If you use `FastMember`**, update it and recompile.
+- **If you use `FastMember.Signed`**, replace it with `FastMember` and recompile. The namespace, types and key are the same.
 
-## .NET Framework
+### Libraries that were compiled against 1.x
 
-Libraries compiled against `FastMember.Signed` 1.x need a binding redirect to 2.0.0.0. This is usually generated for you when you build an application. If you maintain it by hand:
+| Compiled against | .NET and .NET Core | .NET Framework |
+|---|---|---|
+| `FastMember` 1.x | works with 2.0 | needs to be recompiled; a binding redirect can't help, because the old assembly had no strong name |
+| `FastMember.Signed` 1.x | keeps using 1.x, alongside 2.0 | keeps using 1.x, alongside 2.0 |
+
+If a library brings in `FastMember.Signed`, and you also use `FastMember`, the compiler reports that types such as `TypeAccessor` exist in both (`CS0433`). To fix that, hide the old one from your own code:
 
 ```xml
-<dependentAssembly>
-  <assemblyIdentity name="FastMember.Signed" publicKeyToken="9e8f22703bef9a29" culture="neutral" />
-  <bindingRedirect oldVersion="0.0.0.0-2.0.0.0" newVersion="2.0.0.0" />
-</dependentAssembly>
+<PackageReference Include="FastMember.Signed" Version="1.5.0" ExcludeAssets="compile" />
 ```
 
-The assembly version will stay at 2.0.0.0 for every 2.x release, so later updates won't need another change.
+The assembly version will stay at 2.0.0.0 for every 2.x release, so later updates won't need binding redirects.
 
 ## Behaviour changes
 

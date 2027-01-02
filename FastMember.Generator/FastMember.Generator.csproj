@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Ships inside the FastMember.Signed package; not a package in its own right. -->
+  <!-- Ships inside the FastMember package; not a package in its own right. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <IncludeBuildOutput>false</IncludeBuildOutput>

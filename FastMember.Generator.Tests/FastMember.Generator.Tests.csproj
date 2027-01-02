@@ -21,7 +21,7 @@
     <!-- as an analyzer, so that the accessors here are generated, and as a library, for the tests that run it directly -->
     <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" OutputItemType="Analyzer" Condition="'$(TestAot)' != 'true'" />
     <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(TestAot)' == 'true'" />
-    <ProjectReference Include="../FastMember/FastMember.Signed.csproj" />
+    <ProjectReference Include="../FastMember/FastMember.csproj" />
     <ProjectReference Include="../FastMember.CodeFixes/FastMember.CodeFixes.csproj" Condition="'$(TestAot)' != 'true'" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Condition="'$(TestAot)' != 'true'" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Condition="'$(TestAot)' != 'true'" />

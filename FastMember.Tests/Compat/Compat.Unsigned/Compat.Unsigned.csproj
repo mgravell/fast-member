@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- stands in for an existing library compiled against FastMember 1.5.0; do not update the version -->
-  <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="FastMember" VersionOverride="[1.5.0]" PrivateAssets="all" />
-  </ItemGroup>
-</Project>

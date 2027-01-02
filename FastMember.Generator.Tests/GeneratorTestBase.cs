@@ -15,7 +15,7 @@ namespace FastMember.Generator.Tests
     {
         private static readonly ImmutableArray<MetadataReference> references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))
             .Split(Path.PathSeparator)
-            .Where(x => Path.GetFileName(x) is var name && (name.StartsWith("System.") || name is "netstandard.dll" or "mscorlib.dll" or "FastMember.Signed.dll"))
+            .Where(x => Path.GetFileName(x) is var name && (name.StartsWith("System.") || name is "netstandard.dll" or "mscorlib.dll" or "FastMember.dll"))
             .Select(x => (MetadataReference)MetadataReference.CreateFromFile(x)).ToImmutableArray();
 
         protected static CSharpCompilation Compile(string source, string path = "input.cs", LanguageVersion version = LanguageVersion.Latest)

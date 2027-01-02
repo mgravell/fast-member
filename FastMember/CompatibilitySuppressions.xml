@@ -4,8 +4,8 @@
   <Suppression>
     <DiagnosticId>CP0008</DiagnosticId>
     <Target>T:FastMember.ObjectReader</Target>
-    <Left>lib/netcoreapp2.0/FastMember.Signed.dll</Left>
-    <Right>lib/netstandard2.0/FastMember.Signed.dll</Right>
+    <Left>lib/netcoreapp2.0/FastMember.dll</Left>
+    <Right>lib/netstandard2.0/FastMember.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
 </Suppressions>
