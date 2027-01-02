@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- only Windows can run the .NET Framework tests -->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net48;$(TargetFrameworks)</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- the test types are mostly unused, obsolete, or hiding each other on purpose -->
+    <NoWarn>$(NoWarn);CS0067;CS0108;CS0169;CS0414;CS0612;CS0618;CS0649;CS8632</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- as an analyzer, so that the accessors here are generated, and as a library, for the tests that run it directly -->
+    <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" OutputItemType="Analyzer" />
+    <ProjectReference Include="../FastMember/FastMember.Signed.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Data/**" />
+    <None Include="Data/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

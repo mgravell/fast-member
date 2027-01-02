@@ -14,11 +14,17 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <EnablePackageValidation>true</EnablePackageValidation>
     <PackageValidationBaselineVersion>1.5.0</PackageValidationBaselineVersion>
+    <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
     <AdditionalFiles Include="PublicAPI/PublicAPI.*.txt" />
     <AdditionalFiles Include="PublicAPI/net/PublicAPI.*.txt" Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp'" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the generator is in this package, and applies to anything that uses it -->
+    <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../FastMember.Generator/bin/$(Configuration)/netstandard2.0/FastMember.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net461'">
     <Reference Include="Microsoft.CSharp" />

@@ -1,6 +1,7 @@
 #if NET
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,13 +15,13 @@ namespace FastMember
         /// </summary>
         /// <param name="source">The sequence of objects to represent</param>
         /// <param name="members">The members that should be exposed to the reader</param>
-        public static ObjectReader CreateAsync<T>(IAsyncEnumerable<T> source, params string[] members)
+        public static ObjectReader CreateAsync<[DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] T>(IAsyncEnumerable<T> source, params string[] members)
         {
             if (source == null) throw new ArgumentNullException(nameof(source));
             return new AsyncObjectReader<T>(source, members);
         }
 
-        private sealed class AsyncObjectReader<T> : ObjectReader
+        private sealed class AsyncObjectReader<[DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] T> : ObjectReader
         {
             // The source only accepts a token when enumeration starts, but ReadAsync is given one each time.
             private readonly CancellationTokenSource cancel = new CancellationTokenSource();

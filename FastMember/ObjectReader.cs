@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
 namespace FastMember
@@ -24,7 +25,7 @@ namespace FastMember
         /// </summary>
         /// <param name="source">The sequence of objects to represent</param>
         /// <param name="members">The members that should be exposed to the reader</param>
-        public static ObjectReader Create<T>(IEnumerable<T> source, params string[] members)
+        public static ObjectReader Create<[DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] T>(IEnumerable<T> source, params string[] members)
         {
             return new ObjectReader(typeof(T), source, members);
         }
@@ -35,14 +36,14 @@ namespace FastMember
         /// <param name="type">The expected Type of the information to be read</param>
         /// <param name="source">The sequence of objects to represent</param>
         /// <param name="members">The members that should be exposed to the reader</param>
-        public ObjectReader(Type type, IEnumerable source, params string[] members)
+        public ObjectReader([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, IEnumerable source, params string[] members)
             : this(source == null ? throw new ArgumentOutOfRangeException("source") : members, type)
         {
             this.source = source.GetEnumerator();
         }
 
         // everything except the source, which the caller must supply
-        private ObjectReader(string[] members, Type type)
+        private ObjectReader(string[] members, [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type)
         {
             bool allMembers = members == null || members.Length == 0;
 
@@ -113,6 +114,7 @@ namespace FastMember
             get { return 0; }
         }
 
+        [UnconditionalSuppressMessage("Trimming", "IL2111", Justification = "This is from using typeof(Type) as a column type, which is never accessed by name")]
         public override DataTable GetSchemaTable()
         {
             // These are the columns used by DataTable load, plus those needed by SqlClient for table-valued parameters.
@@ -277,6 +279,9 @@ namespace FastMember
             return (double)this[i];
         }
 
+        [return: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)]
+        [UnconditionalSuppressMessage("Trimming", "IL2063", Justification = "Columns are normally simple types, and nothing here uses their members")]
+        [UnconditionalSuppressMessage("Trimming", "IL2073", Justification = "Columns are normally simple types, and nothing here uses their members")]
         public override Type GetFieldType(int i)
         {
             return effectiveTypes == null ? typeof(object) : effectiveTypes[i];

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Dynamic;
 
 
@@ -42,6 +43,7 @@ namespace FastMember
         /// <summary>
         /// Wraps an individual object, allowing by-name access to that instance
         /// </summary>
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
         public static ObjectAccessor Create(object target)
         {
             return Create(target, false);
@@ -49,6 +51,7 @@ namespace FastMember
         /// <summary>
         /// Wraps an individual object, allowing by-name access to that instance
         /// </summary>
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
         public static ObjectAccessor Create(object target, bool allowNonPublicAccessors)
         {
             if (target == null) throw new ArgumentNullException("target");
