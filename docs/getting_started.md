@@ -15,7 +15,7 @@ public class Customer
 Use `TypeAccessor` when you are working with lots of objects of the same type:
 
 ```csharp
-var accessor = TypeAccessor.Create(typeof(Customer));
+var accessor = TypeAccessor.Create<Customer>(); // or TypeAccessor.Create(type)
 string name = "Name"; // known only at runtime
 
 foreach (var customer in customers)

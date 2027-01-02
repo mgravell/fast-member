@@ -11,7 +11,7 @@ dotnet add package FastMember
 ```
 
 ```csharp
-var accessor = TypeAccessor.Create(typeof(Customer));
+var accessor = TypeAccessor.Create<Customer>();
 accessor[customer, "Name"] = "Fred";
 ```
 

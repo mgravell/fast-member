@@ -1,3 +1,4 @@
 Info FM0002 12,12: The accessor for 'Outer.Private' will be created at runtime, because generated code can't access the type; to fix this, make it (and any type that contains it) partial
 Info FM0002 13,12: The accessor for 'Outer.Private' will be created at runtime, because generated code can't access the type; to fix this, make it (and any type that contains it) partial
 Info FM0002 14,12: The accessor for 'Outer.Private' will be created at runtime, because generated code can't access the type; to fix this, make it (and any type that contains it) partial
+Info FM0002 15,12: The accessor for 'Outer.Private' will be created at runtime, because generated code can't access the type; to fix this, make it (and any type that contains it) partial

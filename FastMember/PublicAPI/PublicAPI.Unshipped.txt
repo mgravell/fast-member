@@ -27,3 +27,4 @@ virtual FastMember.TypeAccessor.TryGet(object! target, string! name, out object?
 virtual FastMember.TypeAccessor.TrySet(object! target, string! name, object? value) -> bool
 virtual FastMember.TypeAccessor.CanAccess(string! name, bool isWrite) -> bool
 override FastMember.TypeAccessor.RuntimeTypeAccessor.CanAccess(string! name, bool isWrite) -> bool
+static FastMember.TypeAccessor.Create<T>() -> FastMember.TypeAccessor!
