@@ -7,6 +7,13 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using Xunit;
 
+[assembly: GenerateAccessor(typeof(FastMemberTests.BasicTests.CultureMembers<int>))]
+[assembly: GenerateAccessor(typeof(FastMemberTests.BasicTests.CultureMembers<string>))]
+[assembly: GenerateAccessor(typeof(FastMemberTests.BasicTests.GenericClass<int>))]
+[assembly: GenerateAccessor(typeof(FastMemberTests.BasicTests.GenericClass<FastMemberTests.BasicTests.PrivateType>))]
+[assembly: GenerateAccessor(typeof(FastMemberTests.BasicTests.GenericClass<List<FastMemberTests.BasicTests.PrivateType>>))]
+[assembly: GenerateAccessor(typeof(FastMemberTests.BasicTests.GenericClass<FastMemberTests.BasicTests.PrivateType[]>))]
+
 namespace FastMemberTests
 {
     public class BasicTests
@@ -406,12 +413,13 @@ namespace FastMemberTests
             public int Value { get; set; }
         }
 
-        private class PrivateType { }
+        internal class PrivateType { }
 
 
         [Fact]
         public void TestHasPrivateField()
         {
+            Requires.RuntimeCode();
             var obj = new HasPrivateField(5);
             var acc = TypeAccessor.Create(typeof(HasPrivateField), true);
             Assert.Equal(5, acc[obj, "Foo"]);
@@ -434,6 +442,7 @@ namespace FastMemberTests
         [Fact]
         public void TestHasInternalField()
         {
+            Requires.RuntimeCode();
             var obj = new HasInternalField { Foo = 5 };
             var acc = TypeAccessor.Create(typeof(HasInternalField), true);
             Assert.Equal(5, acc[obj, "Foo"]);
@@ -469,6 +478,7 @@ namespace FastMemberTests
         [Fact]
         public void TestHasInternalGetterSetter()
         {
+            Requires.RuntimeCode();
             var obj = new HasInternalGetterSetter{Foo = 5};
             var acc = TypeAccessor.Create(typeof(HasInternalGetterSetter), true);
             Assert.Equal(5, acc[obj, "Foo"]);
@@ -484,6 +494,7 @@ namespace FastMemberTests
         [Fact]
         public void TestHasPrivateGetterSetter()
         {
+            Requires.RuntimeCode();
             var obj = new HasPrivateGetterSetter(5);
             var acc = TypeAccessor.Create(typeof(HasPrivateGetterSetter), true);
             Assert.Equal(5, acc[obj, "Foo"]);
@@ -505,6 +516,7 @@ namespace FastMemberTests
         [Fact]
         public void TestMixedAccess()
         {
+            Requires.RuntimeCode();
             TypeAccessor acc0 = TypeAccessor.Create(typeof(MixedAccess)),
                          acc1 = TypeAccessor.Create(typeof(MixedAccess), false),
                          acc2 = TypeAccessor.Create(typeof(MixedAccess), true);
@@ -558,6 +570,7 @@ namespace FastMemberTests
         public void TestPropertyAccess(bool allowNonPublicAccessors, string name,
             bool canRead, bool canWrite, bool hasSetter)
         {
+            Requires.RuntimeCode(when: allowNonPublicAccessors);
             var obj = new MixedAccess();
             var accessor = TypeAccessor.Create(typeof(MixedAccess), allowNonPublicAccessors);
             var member = accessor.GetMembers().Single(x => x.Name == name);
@@ -572,7 +585,7 @@ namespace FastMemberTests
             if (canWrite)
             {
                 accessor[obj, name] = 3;
-                Assert.Equal(3, TypeAccessor.Create(typeof(MixedAccess), true)[obj, name]);
+                Assert.Equal(3, typeof(MixedAccess).GetProperty(name).GetValue(obj));
             }
             else
             {
@@ -590,6 +603,7 @@ namespace FastMemberTests
         {
             foreach (var allowNonPublicAccessors in new[] { false, true })
             {
+                if (allowNonPublicAccessors && !Requires.CanCreateCode) break;
                 var accessor = TypeAccessor.Create(typeof(MixedAccess), allowNonPublicAccessors);
                 var member = accessor.GetMembers().Single(x => x.Name == name);
                 Assert.Equal(hasPublicGetter, member.HasPublicGetter);

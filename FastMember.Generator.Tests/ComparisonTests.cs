@@ -1,8 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
 using FastMember.Generator.Tests.Types;
+using FastMemberTests;
 using Xunit;
 
 namespace FastMember.Generator.Tests
@@ -22,7 +28,7 @@ namespace FastMember.Generator.Tests
             yield return New<Empty>();
             yield return (typeof(Abstract), () => null);
             yield return (typeof(NoDefaultConstructor), () => new NoDefaultConstructor(1));
-            yield return (typeof(PrivateConstructor), () => Activator.CreateInstance(typeof(PrivateConstructor), true));
+            yield return (typeof(PrivateConstructor), PrivateConstructor.Create);
             yield return New<Types.Internal>();
             yield return (typeof(ThrowingConstructor), () => null);
             yield return New<Generic<int>>();
@@ -53,51 +59,88 @@ namespace FastMember.Generator.Tests
         [Theory, MemberData(nameof(GetNames))]
         public void MatchesRuntime(string name)
         {
+            Requires.RuntimeCode();
             var (type, create) = GetCases().Single(x => x.Type.ToString() == name);
             TypeAccessor generated = TypeAccessor.Create(type), runtime = CreateRuntime(type);
             Assert.IsAssignableFrom<GeneratedTypeAccessor>(generated);
             Assert.IsNotAssignableFrom<GeneratedTypeAccessor>(runtime);
 
-            Assert.Equal(runtime.GetMembersSupported, generated.GetMembersSupported);
-            Assert.Equal(runtime.GetMembers().Select(x => x.Name), generated.GetMembers().Select(x => x.Name));
-            Assert.Equal(runtime.CreateNewSupported, generated.CreateNewSupported);
-            Same("new", () => runtime.CreateNew().GetType(), () => generated.CreateNew().GetType());
+            foreach (var member in GetMemberNames(type, runtime))
+            {
+                Assert.Equal(GetResults(runtime, create, member), GetResults(generated, create, member));
+            }
+        }
 
-            var names = type.GetMembers(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).Select(x => x.Name)
-                .Concat(runtime.GetMembers().Select(x => x.Name)).Concat(new[] { "Missing", "", null }).Distinct().ToList();
+#if NET10_0
+        /// <summary>
+        /// Native AOT can't create the runtime accessors to compare with, so Data/RuntimeResults.txt has a hash of what they do
+        /// for each member. Like the golden files, it is updated in the source folder by every local run that isn't native.
+        /// </summary>
+        [Fact]
+        public void MatchesRecordedResults()
+        {
+            const string FileName = "RuntimeResults.txt";
+            var path = Path.Combine(AppContext.BaseDirectory, "Data", FileName);
+            var expected = File.Exists(path) ? File.ReadAllLines(path) : Array.Empty<string>();
+            var actual = new List<string>();
+            foreach (var (type, create) in GetCases())
+            {
+                var prefix = type + " | ";
+                var accessor = Requires.CanCreateCode ? CreateRuntime(type) : TypeAccessor.Create(type);
+                // trimming removes the members that can't be accessed, so these also come from the file
+                var members = Requires.CanCreateCode ? GetMemberNames(type, accessor)
+                    : expected.Where(x => x.StartsWith(prefix)).Select(x => x.Split(" | ")[1]).Select(x => x == "(null)" ? null : x);
+                foreach (var member in members)
+                {
+                    var hash = SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n", GetResults(accessor, create, member))));
+                    actual.Add(prefix + (member ?? "(null)") + " | " + Convert.ToHexString(hash, 0, 8));
+                }
+            }
 
-            // including values that are the wrong type
-            var values = new object[] { null, 42, 42L, 42M, "text", DayOfWeek.Monday, DateTime.MaxValue, new[] { 3 }, (5, "y"), new List<object> { 1 }, new List<int>(), new List<string>(),
+            if (Requires.CanCreateCode && !expected.SequenceEqual(actual) && Directory.Exists(GetSourceFolder()))
+            {
+                File.WriteAllLines(Path.Combine(GetSourceFolder(), "Data", FileName), actual);
+            }
+            Assert.NotEmpty(expected);
+            Assert.Equal(expected, actual);
+        }
+        private static string GetSourceFolder([CallerFilePath] string path = null) => Path.GetDirectoryName(path);
+#endif
+
+        private static List<string> GetMemberNames(Type type, TypeAccessor accessor)
+            => type.GetMembers(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).Select(x => x.Name)
+                .Concat(accessor.GetMembers().Select(x => x.Name)).Concat(new[] { "Missing", "", null }).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+
+        /// <summary>
+        /// Describes everything that the accessor does for a member, including with values and targets that are the wrong type
+        /// </summary>
+        private static List<string> GetResults(TypeAccessor accessor, Func<object> create, string member)
+        {
+            var results = new List<string>();
+            var names = accessor.GetMembers().Select(x => x.Name).ToList();
+            Add("members", () => string.Join(",", names));
+            Add("supported", () => (accessor.GetMembersSupported, accessor.CreateNewSupported));
+            Add("new", () => accessor.CreateNew().GetType());
+
+            foreach (var target in new[] { create(), null, "wrong" })
+            {
+                Add($"get from {target ?? "null"}", () => accessor[target, member]);
+            }
+
+            var values = new object[] { null, 42, 42L, 42M, "text", DayOfWeek.Monday, new DateTime(2027, 1, 2), new[] { 3 }, (5, "y"), new List<object> { 1 }, new List<int>(), new List<string>(),
                 new Dictionary<string, List<int?>>(), (Action)(() => { }), new Container.Hidden(), new object() };
-            foreach (var member in names)
+            foreach (var value in values)
             {
-                object one = create(), two = create(); // separate objects, as a getter can have side effects
-                Same($"get {member}", () => runtime[one, member], () => generated[two, member]);
-                foreach (var target in new object[] { null, "wrong" })
-                {
-                    Same($"get {member} on {target ?? "null"}", () => runtime[target, member], () => generated[target, member]);
-                }
-                foreach (var value in values)
-                {
-                    // separate objects, to check that exactly the same changes are made
-                    object first = create(), second = create();
-                    Same($"set {member} = {value}", () => Set(runtime, first), () => Set(generated, second));
-                    foreach (var other in runtime.GetMembers().Select(x => x.Name))
-                    {
-                        Same($"get {other} after set {member} = {value}", () => runtime[first, other], () => runtime[second, other]);
-                    }
-
-                    object Set(TypeAccessor accessor, object target) { accessor[target, member] = value; return null; }
-                }
-                Same($"set {member} on wrong type", () => runtime["wrong", member] = 1, () => generated["wrong", member] = 1);
-                Same($"set {member} on null", () => runtime[null, member] = 1, () => generated[null, member] = 1);
+                var target = create();
+                Add($"set to {value ?? "null"}", () => { accessor[target, member] = value; return null; });
+                // to check that only this has changed
+                foreach (var name in names) Add($"then get {name}", () => accessor[target, name]);
             }
+            Add("set on wrong type", () => accessor["wrong", member] = 1);
+            Add("set on null", () => accessor[null, member] = 1);
+            return results;
 
-            void Same(string what, Func<object> expected, Func<object> actual)
-            {
-                string x = Describe(expected), y = Describe(actual);
-                Assert.True(x == y, $"{what}\nruntime:   {x}\ngenerated: {y}");
-            }
+            void Add(string what, Func<object> action) => results.Add(what + ": " + Describe(action));
         }
 
         private static string Describe(Func<object> action)
@@ -106,16 +149,17 @@ namespace FastMember.Generator.Tests
             {
                 var value = action();
                 return value is null ? "null" : value is System.Collections.IEnumerable items and not string
-                    ? value.GetType() + ": " + string.Join(",", items.Cast<object>()) : value.GetType() + ": " + value;
+                    ? value.GetType() + ": " + string.Join(",", items.Cast<object>()) : value.GetType() + ": " + Convert.ToString(value, CultureInfo.InvariantCulture);
             }
             // the cast messages can differ in how they describe the types
             catch (Exception ex) when (ex is InvalidCastException or NullReferenceException or ArgumentNullException) { return ex.GetType().Name; }
-            catch (Exception ex) { return ex.GetType().Name + ": " + ex.Message; }
+            catch (Exception ex) { return ex.GetType().Name + ": " + ex.Message.Replace("\r\n", "\n"); }
         }
 
         [Fact]
         public void DerivedTypeDoesNotUseBaseAccessor()
         {
+            Requires.RuntimeCode();
             foreach (var (type, extra) in new[] { (typeof(DerivedWithout), 11), (Container.SecretDerivedType, 2) })
             {
                 var accessor = TypeAccessor.Create(type);
@@ -143,6 +187,7 @@ namespace FastMember.Generator.Tests
         [Fact]
         public void NonPublicAccessIsAtRuntime()
         {
+            Requires.RuntimeCode();
             Assert.IsNotAssignableFrom<GeneratedTypeAccessor>(TypeAccessor.Create(typeof(Awkward), true));
             Assert.Same(TypeAccessor.Create(typeof(Awkward)), TypeAccessor.Create(typeof(Awkward), false));
         }
@@ -184,12 +229,18 @@ namespace FastMember.Generator.Tests
                 Assert.Equal(1, reader.GetInt32(0));
             }
             Assert.Equal(1, ObjectAccessor.Create(new FromObject())["Value"]);
-            Assert.Equal(1, TypeAccessor.Create(typeof(NotRequested))[new NotRequested(), "Value"]); // not accessible, or partial
 
-            foreach (var (type, expected) in new[] { (typeof(FromReader), true), (typeof(FromObject), true), (typeof(NotRequested), false) })
-            {
-                Assert.Equal(expected, TypeAccessor.Create(type) is GeneratedTypeAccessor);
-            }
+            Assert.IsAssignableFrom<GeneratedTypeAccessor>(TypeAccessor.Create(typeof(FromReader)));
+            Assert.IsAssignableFrom<GeneratedTypeAccessor>(TypeAccessor.Create(typeof(FromObject)));
+        }
+
+        [Fact]
+        public void InaccessibleTypeIsAtRuntime()
+        {
+            Requires.RuntimeCode();
+            var accessor = TypeAccessor.Create(typeof(NotRequested)); // not accessible, or partial
+            Assert.IsNotAssignableFrom<GeneratedTypeAccessor>(accessor);
+            Assert.Equal(1, accessor[new NotRequested(), "Value"]);
         }
     }
 }

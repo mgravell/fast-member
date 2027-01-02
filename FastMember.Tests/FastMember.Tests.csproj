@@ -9,12 +9,27 @@
     <!-- separate projects, referenced below -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Compat/**</DefaultItemExcludes>
   </PropertyGroup>
+  <!-- to run the tests with native AOT: dotnet publish -p:TestAot=true -o somewhere, and then run the executable -->
+  <PropertyGroup Condition="'$(TestAot)' == 'true'">
+    <TargetFrameworks />
+    <TargetFramework>net10.0</TargetFramework>
+    <PublishAot>true</PublishAot>
+    <!-- the tests themselves, and xunit, use reflection -->
+    <NoWarn>$(NoWarn);IL2026;IL2067;IL2070;IL2072;IL2075;IL2077;IL2080;IL2091;IL2104;IL2111;IL3000;IL3050;IL3053</NoWarn>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../FastMember.Shim/FastMember.csproj" />
+    <!-- normally these tests are for the accessors that are created at runtime, which native AOT can't do -->
+    <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(TestAot)' == 'true'" />
     <ProjectReference Include="Compat/Compat.Signed/Compat.Signed.csproj" />
     <ProjectReference Include="Compat/Compat.Unsigned/Compat.Unsigned.csproj" />
     <PackageReference Include="BenchmarkDotNet" />
-    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.v3" Condition="'$(TestAot)' != 'true'" />
+    <PackageReference Include="xunit.v3.aot" Condition="'$(TestAot)' == 'true'" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TestAot)' == 'true'">
+    <!-- all of each file is for something that native AOT doesn't support, or that isn't really a test -->
+    <Compile Remove="Anons.cs;ChainingPropertyDescriptor.cs;CompatTests.cs;Hyper*.cs;NonPublicMemberTests.cs;Program.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <Reference Include="Microsoft.CSharp" />

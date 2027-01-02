@@ -25,13 +25,19 @@ namespace FastMemberTests
             Assert.Equal(new object[] { 42, "abc" }, Assert.Single(table.Rows.Cast<DataRow>()).ItemArray);
         }
 
+        public class Lengths
+        {
+            public byte[] Bytes { get; set; } = { 1, 2, 3, 4 };
+            public string Chars { get; set; } = "abcd";
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(2)]
         [InlineData(10)]
         public void GetBytesWithNullBufferReturnsFieldLength(int fieldOffset)
         {
-            using var reader = ObjectReader.Create(new[] { new { Data = new byte[] { 1, 2, 3, 4 } } });
+            using var reader = ObjectReader.Create(new[] { new Lengths() }, "Bytes");
             Assert.True(reader.Read());
 
             Assert.Equal(4L, reader.GetBytes(0, fieldOffset, null, 0, 0));
@@ -43,7 +49,7 @@ namespace FastMemberTests
         [InlineData(10)]
         public void GetCharsWithNullBufferReturnsFieldLength(int fieldOffset)
         {
-            using var reader = ObjectReader.Create(new[] { new { Data = "abcd" } });
+            using var reader = ObjectReader.Create(new[] { new Lengths() }, "Chars");
             Assert.True(reader.Read());
 
             Assert.Equal(4L, reader.GetChars(0, fieldOffset, null, 0, 0));

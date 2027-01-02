@@ -9,17 +9,30 @@
     <!-- the test types are mostly unused, obsolete, or hiding each other on purpose -->
     <NoWarn>$(NoWarn);CS0067;CS0108;CS0169;CS0414;CS0612;CS0618;CS0649;CS8632</NoWarn>
   </PropertyGroup>
+  <!-- to run the tests with native AOT: dotnet publish -p:TestAot=true -o somewhere, and then run the executable -->
+  <PropertyGroup Condition="'$(TestAot)' == 'true'">
+    <TargetFrameworks />
+    <TargetFramework>net10.0</TargetFramework>
+    <PublishAot>true</PublishAot>
+    <!-- the tests themselves, and xunit, use reflection -->
+    <NoWarn>$(NoWarn);IL2026;IL2067;IL2070;IL2072;IL2075;IL2077;IL2080;IL2091;IL2104;IL2111;IL3000;IL3050;IL3053</NoWarn>
+  </PropertyGroup>
   <ItemGroup>
     <!-- as an analyzer, so that the accessors here are generated, and as a library, for the tests that run it directly -->
-    <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" OutputItemType="Analyzer" />
+    <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" OutputItemType="Analyzer" Condition="'$(TestAot)' != 'true'" />
+    <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(TestAot)' == 'true'" />
     <ProjectReference Include="../FastMember/FastMember.Signed.csproj" />
-    <ProjectReference Include="../FastMember.CodeFixes/FastMember.CodeFixes.csproj" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
-    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="../FastMember.CodeFixes/FastMember.CodeFixes.csproj" Condition="'$(TestAot)' != 'true'" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Condition="'$(TestAot)' != 'true'" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Condition="'$(TestAot)' != 'true'" />
+    <PackageReference Include="xunit.v3" Condition="'$(TestAot)' != 'true'" />
+    <PackageReference Include="xunit.v3.aot" Condition="'$(TestAot)' == 'true'" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Data/**" />
+    <Compile Include="../FastMember.Tests/Requires.cs" />
+    <!-- these run the compiler -->
+    <Compile Remove="GeneratorTestBase.cs;GoldenFileTests.cs;IncrementalTests.cs;MakePartialFixTests.cs" Condition="'$(TestAot)' == 'true'" />
     <None Include="Data/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,11 @@ using System;
 using FastMember;
 using Xunit;
 
+[assembly: GenerateAccessor(typeof(FastMemberTests.InterfaceTests.IPublic<int>))]
+[assembly: GenerateAccessor(typeof(FastMemberTests.InterfaceTests.IPublic<FastMemberTests.InterfaceTests.PrivateType>))]
+[assembly: GenerateAccessor(typeof(FastMemberTests.InterfaceTests.Implementation<int>))]
+[assembly: GenerateAccessor(typeof(FastMemberTests.InterfaceTests.Implementation<FastMemberTests.InterfaceTests.PrivateType>))]
+
 namespace FastMemberTests
 {
     public class InterfaceTests
@@ -46,16 +51,17 @@ namespace FastMemberTests
             int Value { get; set; }
         }
 
-        private interface IPrivate
+        [GenerateAccessor]
+        internal interface IPrivate
         {
             int Value { get; set; }
         }
 
-        private class Implementation<T> : IPublic<T>, IInternal, IPrivate
+        internal class Implementation<T> : IPublic<T>, IInternal, IPrivate
         {
             public int Value { get; set; }
         }
 
-        private class PrivateType { }
+        internal class PrivateType { }
     }
 }
