@@ -35,7 +35,7 @@ namespace FastMember
         /// <summary>
         /// The type that the accessor is for; null if it is the type that has this attribute
         /// </summary>
-        public Type Type { get; }
+        public Type? Type { get; }
 
         /// <summary>
         /// The accessor, which must be a <see cref="GeneratedTypeAccessor"/>

@@ -46,13 +46,13 @@ namespace FastMember
             if (type.IsInterface) yield break;
 
             const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
-            for (; type != null && type != typeof(object); type = type.BaseType)
+            for (Type? t = type; t != null && t != typeof(object); t = t.BaseType)
             {
-                foreach (var prop in type.GetProperties(Flags))
+                foreach (var prop in t.GetProperties(Flags))
                 {
                     if (IsUsable(prop.Name, prop.PropertyType) && prop.GetIndexParameters().Length == 0) yield return prop;
                 }
-                foreach (var field in type.GetFields(Flags))
+                foreach (var field in t.GetFields(Flags))
                 {
                     if (IsUsable(field.Name, field.FieldType)) yield return field;
                 }

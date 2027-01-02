@@ -62,13 +62,13 @@ namespace FastMember
         {
             if (type == null) throw new ArgumentNullException("type");
             var lookup = allowNonPublicAccessors ? nonPublicAccessors : publicAccessorsOnly;
-            TypeAccessor obj = (TypeAccessor)lookup[type];
+            TypeAccessor? obj = (TypeAccessor?)lookup[type];
             if (obj != null) return obj;
 
             lock (lookup)
             {
                 // double-check
-                obj = (TypeAccessor)lookup[type];
+                obj = (TypeAccessor?)lookup[type];
                 if (obj != null) return obj;
 
                 // generated accessors only have the public members
@@ -82,15 +82,15 @@ namespace FastMember
         {
             public static readonly DynamicAccessor Singleton = new DynamicAccessor();
             private DynamicAccessor() { }
-            public override object this[object target, string name]
+            public override object? this[object target, string name]
             {
                 get { return CallSiteCache.GetValue(name, target); }
                 set { CallSiteCache.SetValue(name, target, value); }
             }
         }
 
-        private static AssemblyBuilder assembly;
-        private static ModuleBuilder module;
+        private static AssemblyBuilder? assembly;
+        private static ModuleBuilder? module;
         private static int counter;
 
         private static int GetNextCounterValue()
@@ -98,9 +98,9 @@ namespace FastMember
             return Interlocked.Increment(ref counter);
         }
 
-        static readonly MethodInfo tryGetValue = typeof(Dictionary<string, int>).GetMethod("TryGetValue");
+        static readonly MethodInfo tryGetValue = typeof(Dictionary<string, int>).GetMethod("TryGetValue")!;
         [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The backing field is only for non-public access, which has RequiresUnreferencedCode")]
-        private static void WriteMapImpl(ILGenerator il, Type type, List<MemberInfo> members, FieldBuilder mapField, bool allowNonPublicAccessors, bool isGet)
+        private static void WriteMapImpl(ILGenerator il, Type type, List<MemberInfo> members, FieldBuilder? mapField, bool allowNonPublicAccessors, bool isGet)
         {
             OpCode obj, index, value;
 
@@ -179,7 +179,7 @@ namespace FastMember
                         {
                             isValid = false; // can't assign indirectly to ref-readonly
                         }
-                        propType = propType.GetElementType(); // from "ref Foo" to "Foo"
+                        propType = propType.GetElementType()!; // from "ref Foo" to "Foo"
                     }
 
                     var accessor = (isGet | isByRef) ? prop.GetGetMethod(allowNonPublicAccessors) : prop.GetSetMethod(allowNonPublicAccessors);
@@ -187,11 +187,11 @@ namespace FastMember
                     {
                         // No getter/setter, use backing field instead if it exists
                         var backingField = $"<{prop.Name}>k__BackingField";
-                        field = prop.DeclaringType?.GetField(backingField, BindingFlags.Instance | BindingFlags.NonPublic);
+                        var backing = prop.DeclaringType?.GetField(backingField, BindingFlags.Instance | BindingFlags.NonPublic);
 
-                        if (field != null)
+                        if (backing != null)
                         {
-                            WriteField(field);
+                            WriteField(backing);
                         }
                     }
                     else if (isValid && accessor != null)
@@ -238,7 +238,7 @@ namespace FastMember
             }
         }
 
-        private static readonly ConstructorInfo outOfRangeCtor = typeof(ArgumentOutOfRangeException).GetConstructor(new Type[] { typeof(string), typeof(object), typeof(string) });
+        private static readonly ConstructorInfo outOfRangeCtor = typeof(ArgumentOutOfRangeException).GetConstructor(new Type[] { typeof(string), typeof(object), typeof(string) })!;
         internal static string GetNotFoundMessage(Type type) => $"The member was not found on type '{type}'.";
         internal static string GetCannotAccessMessage(Type type, bool isGet) => $"The member cannot be {(isGet ? "read" : "written")} on type '{type}'.";
 
@@ -257,7 +257,7 @@ namespace FastMember
             /// Can this type be queried for member availability?
             /// </summary>
             public override bool GetMembersSupported { get { return true; } }
-            private MemberSet members;
+            private MemberSet? members;
             /// <summary>
             /// Query the members available for this type
             /// </summary>
@@ -270,9 +270,9 @@ namespace FastMember
         sealed class DelegateAccessor : RuntimeTypeAccessor
         {
             private readonly Dictionary<string, int> map;
-            private readonly Func<int, object, object> getter;
-            private readonly Action<int, object, object> setter;
-            private readonly Func<object> ctor;
+            private readonly Func<int, object, object?> getter;
+            private readonly Action<int, object, object?> setter;
+            private readonly Func<object>? ctor;
             [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)]
             private readonly Type type;
             private readonly bool allowNonPublicAccessors;
@@ -282,7 +282,7 @@ namespace FastMember
                 get { return type; }
             }
             internal override bool AllowNonPublicAccessors => allowNonPublicAccessors;
-            public DelegateAccessor(Dictionary<string, int> map, Func<int, object, object> getter, Action<int, object, object> setter, Func<object> ctor, [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
+            public DelegateAccessor(Dictionary<string, int> map, Func<int, object, object?> getter, Action<int, object, object?> setter, Func<object>? ctor, [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
             {
                 this.map = map;
                 this.getter = getter;
@@ -296,7 +296,7 @@ namespace FastMember
             {
                 return ctor != null ? ctor() : base.CreateNew();
             }
-            public override object this[object target, string name]
+            public override object? this[object target, string name]
             {
                 get
                 {
@@ -389,7 +389,7 @@ namespace FastMember
                 }
             }
 
-            ConstructorInfo ctor = null;
+            ConstructorInfo? ctor = null;
             if (type.IsClass && !type.IsAbstract)
             {
                 ctor = type.GetConstructor(Type.EmptyTypes);
@@ -398,14 +398,14 @@ namespace FastMember
             if (hasNonPublicMembers || !IsFullyPublic(type, props, allowNonPublicAccessors))
             {
                 // an interface cannot own a DynamicMethod
-                DynamicMethod NewMethod(string suffix, Type returnType, Type[] args) => type.IsInterface
+                DynamicMethod NewMethod(string suffix, Type? returnType, Type[] args) => type.IsInterface
                     ? new DynamicMethod(type.FullName + suffix, returnType, args, type.Module, true)
                     : new DynamicMethod(type.FullName + suffix, returnType, args, type, true);
                 DynamicMethod dynGetter = NewMethod("_get", typeof(object), new Type[] { typeof(int), typeof(object) }),
                               dynSetter = NewMethod("_set", null, new Type[] { typeof(int), typeof(object), typeof(object) });
                 WriteMapImpl(dynGetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, true);
                 WriteMapImpl(dynSetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, false);
-                DynamicMethod dynCtor = null;
+                DynamicMethod? dynCtor = null;
                 if (ctor != null)
                 {
                     dynCtor = new DynamicMethod(type.FullName + "_ctor", typeof(object), Type.EmptyTypes, type, true);
@@ -415,20 +415,20 @@ namespace FastMember
                 }
                 return new DelegateAccessor(
                     map,
-                    (Func<int, object, object>)dynGetter.CreateDelegate(typeof(Func<int, object, object>)),
-                    (Action<int, object, object>)dynSetter.CreateDelegate(typeof(Action<int, object, object>)),
+                    (Func<int, object, object?>)dynGetter.CreateDelegate(typeof(Func<int, object, object>)),
+                    (Action<int, object, object?>)dynSetter.CreateDelegate(typeof(Action<int, object, object>)),
                     dynCtor == null ? null : (Func<object>)dynCtor.CreateDelegate(typeof(Func<object>)), type, allowNonPublicAccessors);
             }
 
             // note this region is synchronized; only one is being created at a time so we don't need to stress about the builders
             if (assembly == null)
             {
-                AssemblyName name = new AssemblyName("FastMember_dynamic");
-                assembly = AssemblyBuilder.DefineDynamicAssembly(name, AssemblyBuilderAccess.Run);
-                module = assembly.DefineDynamicModule(name.Name);
+                const string Name = "FastMember_dynamic";
+                assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName(Name), AssemblyBuilderAccess.Run);
+                module = assembly.DefineDynamicModule(Name);
             }
             TypeAttributes attribs = typeof(TypeAccessor).Attributes;
-            TypeBuilder tb = module.DefineType("FastMember_dynamic." + type.Name + "_" + GetNextCounterValue(),
+            TypeBuilder tb = module!.DefineType("FastMember_dynamic." + type.Name + "_" + GetNextCounterValue(),
                 (attribs | TypeAttributes.Sealed | TypeAttributes.Public) & ~(TypeAttributes.Abstract | TypeAttributes.NotPublic), typeof(RuntimeTypeAccessor));
 
             il = tb.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, new[] {
@@ -441,8 +441,8 @@ namespace FastMember
             il.Emit(OpCodes.Ret);
 
 
-            PropertyInfo indexer = typeof(TypeAccessor).GetProperty("Item");
-            MethodInfo baseGetter = indexer.GetGetMethod(), baseSetter = indexer.GetSetMethod();
+            PropertyInfo indexer = typeof(TypeAccessor).GetProperty("Item")!;
+            MethodInfo baseGetter = indexer.GetGetMethod()!, baseSetter = indexer.GetSetMethod()!;
             MethodBuilder body = tb.DefineMethod(baseGetter.Name, baseGetter.Attributes & ~MethodAttributes.Abstract, typeof(object), new Type[] { typeof(object), typeof(string) });
             il = body.GetILGenerator();
             WriteMapImpl(il, type, members, mapField, allowNonPublicAccessors, true);
@@ -456,14 +456,14 @@ namespace FastMember
             MethodInfo baseMethod;
             if (ctor != null)
             {
-                baseMethod = typeof(TypeAccessor).GetProperty("CreateNewSupported").GetGetMethod();
+                baseMethod = typeof(TypeAccessor).GetProperty("CreateNewSupported")!.GetGetMethod()!;
                 body = tb.DefineMethod(baseMethod.Name, baseMethod.Attributes, baseMethod.ReturnType, Type.EmptyTypes);
                 il = body.GetILGenerator();
                 il.Emit(OpCodes.Ldc_I4_1);
                 il.Emit(OpCodes.Ret);
                 tb.DefineMethodOverride(body, baseMethod);
 
-                baseMethod = typeof(TypeAccessor).GetMethod("CreateNew");
+                baseMethod = typeof(TypeAccessor).GetMethod("CreateNew")!;
                 body = tb.DefineMethod(baseMethod.Name, baseMethod.Attributes, baseMethod.ReturnType, Type.EmptyTypes);
                 il = body.GetILGenerator();
                 il.Emit(OpCodes.Newobj, ctor);
@@ -471,15 +471,15 @@ namespace FastMember
                 tb.DefineMethodOverride(body, baseMethod);
             }
 
-            baseMethod = typeof(RuntimeTypeAccessor).GetProperty("Type", BindingFlags.NonPublic | BindingFlags.Instance).GetGetMethod(true);
+            baseMethod = typeof(RuntimeTypeAccessor).GetProperty("Type", BindingFlags.NonPublic | BindingFlags.Instance)!.GetGetMethod(true)!;
             body = tb.DefineMethod(baseMethod.Name, baseMethod.Attributes & ~MethodAttributes.Abstract, baseMethod.ReturnType, Type.EmptyTypes);
             il = body.GetILGenerator();
             il.Emit(OpCodes.Ldtoken, type);
-            il.Emit(OpCodes.Call, typeof(Type).GetMethod("GetTypeFromHandle"));
+            il.Emit(OpCodes.Call, typeof(Type).GetMethod("GetTypeFromHandle")!);
             il.Emit(OpCodes.Ret);
             tb.DefineMethodOverride(body, baseMethod);
 
-            var accessor = (TypeAccessor)Activator.CreateInstance(tb.CreateTypeInfo().AsType(), map);
+            var accessor = (TypeAccessor)Activator.CreateInstance(tb.CreateTypeInfo()!.AsType(), map)!;
             return accessor;
         }
 
@@ -506,7 +506,7 @@ namespace FastMember
         /// <summary>
         /// Get or set the value of a named member on the target instance
         /// </summary>
-        public abstract object this[object target, string name]
+        public abstract object? this[object target, string name]
         {
             get;
             set;

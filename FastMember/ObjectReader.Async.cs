@@ -15,7 +15,7 @@ namespace FastMember
         /// </summary>
         /// <param name="source">The sequence of objects to represent</param>
         /// <param name="members">The members that should be exposed to the reader</param>
-        public static ObjectReader CreateAsync<[DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] T>(IAsyncEnumerable<T> source, params string[] members)
+        public static ObjectReader CreateAsync<[DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] T>(IAsyncEnumerable<T> source, params string[]? members)
         {
             if (source == null) throw new ArgumentNullException(nameof(source));
             return new AsyncObjectReader<T>(source, members);
@@ -25,9 +25,9 @@ namespace FastMember
         {
             // The source only accepts a token when enumeration starts, but ReadAsync is given one each time.
             private readonly CancellationTokenSource cancel = new CancellationTokenSource();
-            private IAsyncEnumerator<T> asyncSource;
+            private IAsyncEnumerator<T>? asyncSource;
 
-            internal AsyncObjectReader(IAsyncEnumerable<T> source, string[] members) : base(members, typeof(T))
+            internal AsyncObjectReader(IAsyncEnumerable<T> source, string[]? members) : base(members, typeof(T))
             {
                 asyncSource = source.GetAsyncEnumerator(cancel.Token);
             }
@@ -46,7 +46,7 @@ namespace FastMember
                     bool haveValue;
                     try
                     {
-                        using (cancellationToken.UnsafeRegister(static state => ((CancellationTokenSource)state).Cancel(), cancel))
+                        using (cancellationToken.UnsafeRegister(static state => ((CancellationTokenSource)state!).Cancel(), cancel))
                         {
                             haveValue = await tmp.MoveNextAsync().ConfigureAwait(false);
                         }

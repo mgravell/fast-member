@@ -23,6 +23,6 @@ namespace FastMember
         /// <summary>
         /// The type to generate an accessor for, if this is an assembly-level attribute
         /// </summary>
-        public Type Type { get; }
+        public Type? Type { get; }
     }
 }

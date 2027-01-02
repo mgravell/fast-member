@@ -33,7 +33,7 @@ namespace FastMember.Generator.Tests
             if (result.Exception is not null) throw result.Exception;
 
             var code = string.Join("\n", result.GeneratedSources.OrderBy(x => x.HintName, StringComparer.Ordinal).Select(x => $"// {x.HintName}\n{x.SourceText}"));
-            var all = diagnostics.Concat(output.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error)).ToList();
+            var all = diagnostics.Concat(output.GetDiagnostics().Where(x => x.Severity == DiagnosticSeverity.Error || (x.Severity == DiagnosticSeverity.Warning && x.Location.SourceTree?.FilePath.EndsWith(".g.cs") == true))).ToList();
             return (code, string.Join("\n", all.Select(x => $"{x.Severity} {x.Id} {x.Location.GetLineSpan().StartLinePosition}: {x.GetMessage()}")), all.Any(x => x.Severity == DiagnosticSeverity.Error));
         }
     }

@@ -130,7 +130,7 @@ namespace FastMember
         /// <summary>
         /// Getting Attribute Type
         /// </summary>
-        public Attribute GetAttribute(Type attributeType, bool inherit)
+        public Attribute? GetAttribute(Type attributeType, bool inherit)
             => Attribute.GetCustomAttribute(member, attributeType, inherit);
 
         /// <summary>

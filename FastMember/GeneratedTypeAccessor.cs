@@ -16,7 +16,7 @@ namespace FastMember
     {
         [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)]
         private readonly Type type;
-        private MemberSet members;
+        private MemberSet? members;
 
         /// <summary>
         /// Creates a new instance for the specified type
@@ -58,17 +58,17 @@ namespace FastMember
 
         // Neither kind of attribute is inherited: the accessor for a base type does not know about the members
         // of the derived type, so a derived type needs its own, or is handled at runtime.
-        internal static TypeAccessor TryCreate(Type type)
+        internal static TypeAccessor? TryCreate(Type type)
         {
             if (type.IsArray || type.IsPointer || type.IsByRef) return null;
 
             foreach (GeneratedAccessorAttribute attrib in type.GetCustomAttributes(typeof(GeneratedAccessorAttribute), false))
             {
-                if (attrib.Type == null) return (TypeAccessor)Activator.CreateInstance(attrib.AccessorType);
+                if (attrib.Type == null) return (TypeAccessor?)Activator.CreateInstance(attrib.AccessorType);
             }
 
-            var found = (GeneratedAccessorAttribute)accessorsByAssembly.GetValue(type.Assembly, GetAccessors)[type];
-            return found == null ? null : (TypeAccessor)Activator.CreateInstance(found.AccessorType);
+            var found = (GeneratedAccessorAttribute?)accessorsByAssembly.GetValue(type.Assembly, GetAccessors)[type];
+            return found == null ? null : (TypeAccessor?)Activator.CreateInstance(found.AccessorType);
         }
 
         private static Hashtable GetAccessors(Assembly assembly)
