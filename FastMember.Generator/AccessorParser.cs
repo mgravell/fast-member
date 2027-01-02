@@ -19,7 +19,8 @@ namespace FastMember.Generator
         /// <summary>
         /// Gets the accessor, or the reason that there isn't one; in that case, the runtime version is used.
         /// </summary>
-        public static AccessorModel? TryParse(ITypeSymbol symbol, Compilation compilation, out string? reason, CancellationToken cancellationToken)
+        /// <param name="assumePartial">Whether to treat the type as being partial, to see whether that would help</param>
+        public static AccessorModel? TryParse(ITypeSymbol symbol, Compilation compilation, out string? reason, CancellationToken cancellationToken, bool assumePartial = false)
         {
             reason = null;
             if (symbol is not INamedTypeSymbol type || type.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface) || type.IsStatic || type.IsAnonymousType || type.IsTupleType)
@@ -58,10 +59,12 @@ namespace FastMember.Generator
                 }
             }
 
-            var partials = GetPartials(type, cancellationToken);
+            var partials = GetPartials(type, assumePartial, cancellationToken);
             if (partials.IsEmpty && !compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
             {
-                reason = "it is not accessible; if it is a class or struct, make it (and any type that contains it) partial";
+                bool isGeneric = false;
+                for (INamedTypeSymbol? t = type; t is not null; t = t.ContainingType) isGeneric |= t.IsGenericType;
+                reason = isGeneric ? "it is generic, and is not accessible" : "it is not accessible; if it is a class or struct, make it (and any type that contains it) partial";
                 return null;
             }
 
@@ -191,7 +194,7 @@ namespace FastMember.Generator
             => symbol.GetAttributes().Any(a => a.AttributeClass is { Name: "ObsoleteAttribute", ContainingNamespace.Name: "System" }
                 && a.ConstructorArguments.Length == 2 && a.ConstructorArguments[1].Value is true);
 
-        private static bool HasTypeParameters(ITypeSymbol type) => type switch
+        public static bool HasTypeParameters(ITypeSymbol type) => type switch
         {
             ITypeParameterSymbol => true,
             IArrayTypeSymbol array => HasTypeParameters(array.ElementType),
@@ -202,14 +205,14 @@ namespace FastMember.Generator
 
         // Only classes and structs, as older compilers and runtimes don't allow types inside an interface, and only
         // if nothing is generic, because an attribute can't refer to the accessor for a specific closed type.
-        private static ImmutableArray<PartialType> GetPartials(INamedTypeSymbol type, CancellationToken cancellationToken)
+        private static ImmutableArray<PartialType> GetPartials(INamedTypeSymbol type, bool assumePartial, CancellationToken cancellationToken)
         {
             var result = ImmutableArray.CreateBuilder<PartialType>();
             for (INamedTypeSymbol? t = type; t is not null; t = t.ContainingType)
             {
                 if (t.IsGenericType || t.TypeKind is not (TypeKind.Class or TypeKind.Struct)) return ImmutableArray<PartialType>.Empty;
                 if (t.DeclaringSyntaxReferences.Length == 0 || t.DeclaringSyntaxReferences[0].GetSyntax(cancellationToken) is not TypeDeclarationSyntax syntax
-                    || !syntax.Modifiers.Any(SyntaxKind.PartialKeyword)) return ImmutableArray<PartialType>.Empty;
+                    || !(assumePartial || syntax.Modifiers.Any(SyntaxKind.PartialKeyword))) return ImmutableArray<PartialType>.Empty;
                 var keyword = (t.IsRecord ? "record " : "") + (t.TypeKind == TypeKind.Struct ? "struct" : t.IsRecord ? "" : "class");
                 result.Insert(0, new PartialType($"partial {keyword.Trim()} {Escape(t.Name)}"));
             }

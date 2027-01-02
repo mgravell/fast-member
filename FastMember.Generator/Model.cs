@@ -34,18 +34,6 @@ namespace FastMember.Generator
     /// <param name="Partials">The type and its containing types, outermost first, if they are all partial; otherwise empty</param>
     internal sealed record AccessorModel(string Type, string Name, string? Namespace, EquatableArray<PartialType> Partials, bool IsStruct, AccessKind Create, EquatableArray<MemberModel> Members, EquatableArray<string> InheritedInterfaces);
 
-    internal sealed record LocationModel(string Path, TextSpan Span, LinePositionSpan LineSpan)
-    {
-        public static LocationModel? Create(Location? location)
-            => location?.SourceTree is null ? null : new(location.SourceTree.FilePath, location.SourceSpan, location.GetLineSpan().Span);
-        public Location ToLocation() => Location.Create(Path, Span, LineSpan);
-    }
-
-    internal sealed record FailureModel(string Type, string Reason, LocationModel? Location);
-
-    /// <summary>Either a model or a failure</summary>
-    internal sealed record Candidate(AccessorModel? Accessor, FailureModel? Failure);
-
     internal readonly struct EquatableArray<T> : IEquatable<EquatableArray<T>>, IEnumerable<T> where T : IEquatable<T>
     {
         private readonly ImmutableArray<T> values;

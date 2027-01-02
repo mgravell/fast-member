@@ -1,0 +1,6 @@
+Warning FM0003 13,12: 'Outer.Private' has no generated accessor, so this will fail with native AOT: it is not accessible; if it is a class or struct, make it (and any type that contains it) partial
+Warning FM0003 14,12: 'Outer.Private' has no generated accessor, so this will fail with native AOT: it is not accessible; if it is a class or struct, make it (and any type that contains it) partial
+Warning FM0003 15,12: 'Outer.Private' has no generated accessor, so this will fail with native AOT: it is not accessible; if it is a class or struct, make it (and any type that contains it) partial
+Warning FM0003 17,12: 'Outer.PrivateGeneric<int>' has no generated accessor, so this will fail with native AOT: it is generic, and is not accessible
+Warning FM0003 18,12: 'System.Version' has no generated accessor, so this will fail with native AOT: it is defined in another project
+Warning FM0003 19,12: '<anonymous type: int Id>' has no generated accessor, so this will fail with native AOT: only classes, structs and interfaces are supported

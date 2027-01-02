@@ -13,7 +13,9 @@
     <!-- as an analyzer, so that the accessors here are generated, and as a library, for the tests that run it directly -->
     <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" OutputItemType="Analyzer" />
     <ProjectReference Include="../FastMember/FastMember.Signed.csproj" />
+    <ProjectReference Include="../FastMember.CodeFixes/FastMember.CodeFixes.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
   <ItemGroup>
