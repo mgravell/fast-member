@@ -16,6 +16,7 @@
     <NoWarn>$(NoWarn);FM0003;IL2026;IL2067;IL2070;IL2072;IL2075;IL2077;IL2080;IL2091;IL2104;IL2111;IL3000;IL3050;IL3053</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" />
     <ProjectReference Include="../FastMember/FastMember.csproj" />
     <!-- normally these tests are for the accessors that are created at runtime, which native AOT can't do -->
     <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Condition="'$(TestAot)' == 'true'" />
