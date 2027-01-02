@@ -28,6 +28,18 @@ public class Customer { /* ... */ }
 [assembly: GenerateAccessor(typeof(Page<Customer>))]
 ```
 
+## Turning it off
+
+This is on by default. To only generate the accessors that you ask for with `[GenerateAccessor]`, set this in the project file:
+
+```xml
+<PropertyGroup>
+  <FastMemberGenerateAccessors>false</FastMemberGenerateAccessors>
+</PropertyGroup>
+```
+
+Other types are then created at runtime, which doesn't work with native AOT.
+
 ## Warnings
 
 | | When | |

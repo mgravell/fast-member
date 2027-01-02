@@ -27,7 +27,11 @@ namespace FastMember.Generator.Tests
             const string Prefix = "// langversion: ";
             if (source.StartsWith(Prefix)) Assert.True(LanguageVersionFacts.TryParse(source.Split('\n')[0].Substring(Prefix.Length).Trim(), out version));
 
-            var (code, diagnostics, hasErrors) = Run(Compile(source, name + ".input.cs", version), aot: source.StartsWith("// aot\n"));
+            // for example, "// properties: EnableAotAnalyzer=true"
+            const string PropertiesPrefix = "// properties: ";
+            var properties = source.StartsWith(PropertiesPrefix) ? source.Split('\n')[0].Substring(PropertiesPrefix.Length).Trim().Split(' ') : new string[0];
+
+            var (code, diagnostics, hasErrors) = Run(Compile(source, name + ".input.cs", version), properties);
             Check(name + ".output.cs", code);
             Check(name + ".output.txt", diagnostics);
             Assert.False(hasErrors, diagnostics);

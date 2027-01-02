@@ -27,6 +27,7 @@
     <ProjectReference Include="../FastMember.Generator/FastMember.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="../FastMember.CodeFixes/FastMember.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="../FastMember.Generator/bin/$(Configuration)/netstandard2.0/FastMember.Generator.dll;../FastMember.CodeFixes/bin/$(Configuration)/netstandard2.0/FastMember.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="FastMember.Signed.props" Pack="true" PackagePath="build;buildTransitive" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net461'">
     <Reference Include="Microsoft.CSharp" />

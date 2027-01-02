@@ -7,6 +7,7 @@ using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
 namespace FastMember.Generator
@@ -33,15 +34,24 @@ namespace FastMember.Generator
             var used = context.SyntaxProvider.CreateSyntaxProvider(static (node, _) => UsageParser.IsPossibleUsage(node), ParseUsage)
                 .Where(static x => x is not null).Select(static (x, _) => x!);
 
+            var usedIfAutomatic = used.Collect().Combine(context.AnalyzerConfigOptionsProvider.Select(static (x, _) => IsAutomatic(x)))
+                .Select(static (x, _) => x.Right ? x.Left : ImmutableArray<AccessorModel>.Empty);
+
             // the same type is often used in many places
             var accessors = requested.Collect()
-                .Combine(used.Collect())
+                .Combine(usedIfAutomatic)
                 .SelectMany(static (x, _) => x.Left.AddRange(x.Right).GroupBy(static a => a.Type, StringComparer.Ordinal).Select(static g => g.First()).OrderBy(static a => a.Type, StringComparer.Ordinal))
                 .WithTrackingName(AccessorsStep);
 
             context.RegisterImplementationSourceOutput(accessors, static (ctx, accessor)
                 => ctx.AddSource(accessor.Name + ".g.cs", SourceText.From(AccessorWriter.Write(accessor), Encoding.UTF8)));
         }
+
+        /// <summary>
+        /// Whether to generate accessors for types that are used, and not only for those that ask for one
+        /// </summary>
+        internal static bool IsAutomatic(AnalyzerConfigOptionsProvider options)
+            => !(options.GlobalOptions.TryGetValue("build_property.FastMemberGenerateAccessors", out var value) && string.Equals(value.Trim(), "false", StringComparison.OrdinalIgnoreCase));
 
         private static IEnumerable<AccessorModel> ParseAttributes(GeneratorAttributeSyntaxContext context, CancellationToken cancellationToken)
         {

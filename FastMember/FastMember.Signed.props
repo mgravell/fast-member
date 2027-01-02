@@ -1,0 +1,6 @@
+<Project>
+  <!-- this is part of the package, so that the generator can see these properties of any project that uses it -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="FastMemberGenerateAccessors" />
+  </ItemGroup>
+</Project>
