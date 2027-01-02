@@ -116,6 +116,14 @@ namespace FastMember.Generator.Tests
         /// </summary>
         private static List<string> GetResults(TypeAccessor accessor, Func<object> create, string member)
         {
+            // the recorded results have to be the same everywhere
+            var culture = CultureInfo.CurrentCulture;
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            try { return GetResultsCore(accessor, create, member); }
+            finally { CultureInfo.CurrentCulture = culture; }
+        }
+        private static List<string> GetResultsCore(TypeAccessor accessor, Func<object> create, string member)
+        {
             var results = new List<string>();
             var names = accessor.GetMembers().Select(x => x.Name).ToList();
             Add("members", () => string.Join(",", names));
@@ -149,7 +157,7 @@ namespace FastMember.Generator.Tests
             {
                 var value = action();
                 return value is null ? "null" : value is System.Collections.IEnumerable items and not string
-                    ? value.GetType() + ": " + string.Join(",", items.Cast<object>()) : value.GetType() + ": " + Convert.ToString(value, CultureInfo.InvariantCulture);
+                    ? value.GetType() + ": " + string.Join(",", items.Cast<object>()) : value.GetType() + ": " + value;
             }
             // the cast messages can differ in how they describe the types
             catch (Exception ex) when (ex is InvalidCastException or NullReferenceException or ArgumentNullException) { return ex.GetType().Name; }
