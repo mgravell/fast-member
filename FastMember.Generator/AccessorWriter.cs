@@ -44,6 +44,10 @@ namespace FastMember.Generator
             code.Line("[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]");
             code.Line($"[global::System.CodeDom.Compiler.GeneratedCode(\"FastMember\", \"{typeof(AccessorWriter).Assembly.GetName().Version}\")]");
             code.Line($"internal sealed class {name} : global::FastMember.GeneratedTypeAccessor").Open();
+            foreach (var type in model.InheritedInterfaces)
+            {
+                code.Line($"[global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties, typeof({type}))]");
+            }
             code.Line($"public {name}() : base(typeof({model.Type})) {{ }}");
 
             if (model.Create != AccessKind.None)

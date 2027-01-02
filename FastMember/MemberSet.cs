@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 
@@ -11,7 +12,7 @@ namespace FastMember
     public sealed class MemberSet : IEnumerable<Member>, IList<Member>
     {
         Member[] members;
-        internal MemberSet(Type type, bool allowNonPublicAccessors)
+        internal MemberSet([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
         {
             const BindingFlags PublicInstance = BindingFlags.Public | BindingFlags.Instance;
             var found = type.GetTypeAndInterfaceProperties(PublicInstance).Cast<MemberInfo>().Concat(type.GetFields(PublicInstance)).ToList();

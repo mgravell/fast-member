@@ -32,7 +32,7 @@ namespace FastMember.Generator
     /// <param name="Name">A name for the accessor that is unique to the type</param>
     /// <param name="Namespace">The namespace of the type; only used with <paramref name="Partials"/></param>
     /// <param name="Partials">The type and its containing types, outermost first, if they are all partial; otherwise empty</param>
-    internal sealed record AccessorModel(string Type, string Name, string? Namespace, EquatableArray<PartialType> Partials, bool IsStruct, AccessKind Create, EquatableArray<MemberModel> Members);
+    internal sealed record AccessorModel(string Type, string Name, string? Namespace, EquatableArray<PartialType> Partials, bool IsStruct, AccessKind Create, EquatableArray<MemberModel> Members, EquatableArray<string> InheritedInterfaces);
 
     internal sealed record LocationModel(string Path, TextSpan Span, LinePositionSpan LineSpan)
     {

@@ -2,8 +2,10 @@
 using System.Collections;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Dynamic;
 using System.Linq;
 
@@ -39,9 +41,9 @@ namespace FastMember
         /// Provides a type-specific accessor, allowing by-name access for all objects of that type
         /// </summary>
         /// <remarks>The accessor is cached internally; a pre-existing accessor may be returned</remarks>
-        public static TypeAccessor Create(Type type)
+        public static TypeAccessor Create([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type)
         {
-            return Create(type, false);
+            return CreateCore(type, false);
         }
 
         /// <summary>
@@ -50,7 +52,13 @@ namespace FastMember
         /// <param name="type">The type to access</param>
         /// <param name="allowNonPublicAccessors">Whether to include non-public fields and properties, and the non-public accessors of public properties</param>
         /// <remarks>The accessor is cached internally; a pre-existing accessor may be returned</remarks>
-        public static TypeAccessor Create(Type type, bool allowNonPublicAccessors)
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
+        public static TypeAccessor Create([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
+        {
+            return CreateCore(type, allowNonPublicAccessors);
+        }
+
+        private static TypeAccessor CreateCore([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
         {
             if (type == null) throw new ArgumentNullException("type");
             var lookup = allowNonPublicAccessors ? nonPublicAccessors : publicAccessorsOnly;
@@ -91,6 +99,7 @@ namespace FastMember
         }
 
         static readonly MethodInfo tryGetValue = typeof(Dictionary<string, int>).GetMethod("TryGetValue");
+        [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The backing field is only for non-public access, which has RequiresUnreferencedCode")]
         private static void WriteMapImpl(ILGenerator il, Type type, List<MemberInfo> members, FieldBuilder mapField, bool allowNonPublicAccessors, bool isGet)
         {
             OpCode obj, index, value;
@@ -233,8 +242,6 @@ namespace FastMember
         internal static string GetNotFoundMessage(Type type) => $"The member was not found on type '{type}'.";
         internal static string GetCannotAccessMessage(Type type, bool isGet) => $"The member cannot be {(isGet ? "read" : "written")} on type '{type}'.";
 
-        private static readonly MethodInfo strinqEquals = typeof(string).GetMethod("op_Equality", new Type[] { typeof(string), typeof(string) });
-
         /// <summary>
         /// A TypeAccessor based on a Type implementation, with available member metadata
         /// </summary>
@@ -243,6 +250,7 @@ namespace FastMember
             /// <summary>
             /// Returns the Type represented by this accessor
             /// </summary>
+            [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)]
             protected abstract Type Type { get; }
 
             /// <summary>
@@ -265,14 +273,16 @@ namespace FastMember
             private readonly Func<int, object, object> getter;
             private readonly Action<int, object, object> setter;
             private readonly Func<object> ctor;
+            [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)]
             private readonly Type type;
             private readonly bool allowNonPublicAccessors;
+            [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)]
             protected override Type Type
             {
                 get { return type; }
             }
             internal override bool AllowNonPublicAccessors => allowNonPublicAccessors;
-            public DelegateAccessor(Dictionary<string, int> map, Func<int, object, object> getter, Action<int, object, object> setter, Func<object> ctor, Type type, bool allowNonPublicAccessors)
+            public DelegateAccessor(Dictionary<string, int> map, Func<int, object, object> getter, Action<int, object, object> setter, Func<object> ctor, [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
             {
                 this.map = map;
                 this.getter = getter;
@@ -329,13 +339,26 @@ namespace FastMember
             return type.Assembly.IsDynamic || (type.IsGenericType && type.GetGenericArguments().Any(IsCollectible));
 #endif
         }
-        static TypeAccessor CreateNew(Type type, bool allowNonPublicAccessors)
+        [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "This checks IsDynamicCodeSupported, but the analyzer only understands that from .NET 9")]
+        static TypeAccessor CreateNew([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
         {
             if (typeof(IDynamicMetaObjectProvider).IsAssignableFrom(type))
             {
                 return DynamicAccessor.Singleton;
             }
+            if (RuntimeFeature.IsDynamicCodeSupported) return Emit(type, allowNonPublicAccessors);
 
+            throw new PlatformNotSupportedException(allowNonPublicAccessors
+                ? $"Non-public access to type '{type}' is not supported, because code can't be created at runtime on this platform."
+                : $"Type '{type}' has no generated accessor, and one can't be created at runtime on this platform. Add [GenerateAccessor] to the type.");
+        }
+
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The new type derives from RuntimeTypeAccessor, but does not use these")]
+        [UnconditionalSuppressMessage("Trimming", "IL2110", Justification = "The new type derives from RuntimeTypeAccessor, but does not use these")]
+        [UnconditionalSuppressMessage("Trimming", "IL2111", Justification = "The new type derives from RuntimeTypeAccessor, but does not use these")]
+        [RequiresDynamicCode("Creates code at runtime")]
+        private static TypeAccessor Emit([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
+        {
             PropertyInfo[] props = type.GetTypeAndInterfaceProperties(BindingFlags.Public | BindingFlags.Instance);
             FieldInfo[] fields = type.GetFields(BindingFlags.Public | BindingFlags.Instance);
             Dictionary<string, int> map = new Dictionary<string, int>();

@@ -4,9 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-#if NET
 using System.Diagnostics.CodeAnalysis;
-#endif
 
 namespace FastMember
 {
@@ -16,21 +14,14 @@ namespace FastMember
     [EditorBrowsable(EditorBrowsableState.Never)]
     public abstract class GeneratedTypeAccessor : TypeAccessor
     {
-#if NET
-        private const DynamicallyAccessedMemberTypes MemberTypes = DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.Interfaces;
-        [DynamicallyAccessedMembers(MemberTypes)]
-#endif
+        [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)]
         private readonly Type type;
         private MemberSet members;
 
         /// <summary>
         /// Creates a new instance for the specified type
         /// </summary>
-        protected GeneratedTypeAccessor(
-#if NET
-            [DynamicallyAccessedMembers(MemberTypes)]
-#endif
-            Type type)
+        protected GeneratedTypeAccessor([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type)
         {
             this.type = type ?? throw new ArgumentNullException(nameof(type));
         }

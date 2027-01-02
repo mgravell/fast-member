@@ -66,12 +66,12 @@ namespace FastMember.Generator
             }
 
             bool isStruct = type.TypeKind == TypeKind.Struct;
-            if (isStruct && compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.Unsafe")?.GetMembers("Unbox").IsEmpty != false)
+            if (isStruct && !IsAvailable("System.Runtime.CompilerServices.Unsafe", false))
             {
                 reason = "structs need System.Runtime.CompilerServices.Unsafe, which is not available";
                 return null;
             }
-            bool haveUnsafeAccessor = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.UnsafeAccessorAttribute") is not null;
+            bool haveUnsafeAccessor = IsAvailable("System.Runtime.CompilerServices.UnsafeAccessorAttribute", true);
 
             var members = ImmutableArray.CreateBuilder<MemberModel>();
             var found = new Dictionary<string, ISymbol>();
@@ -121,9 +121,17 @@ namespace FastMember.Generator
             }
 
             var typeName = type.ToDisplayString(TypeFormat);
+            // trimming doesn't otherwise know that GetMembers includes the members of these
+            bool haveDynamicDependency = type.TypeKind == TypeKind.Interface && IsAvailable("System.Diagnostics.CodeAnalysis.DynamicDependencyAttribute", true);
+            var inherited = haveDynamicDependency ? type.AllInterfaces.Select(x => x.ToDisplayString(TypeFormat)).ToImmutableArray() : ImmutableArray<string>.Empty;
             return new AccessorModel(typeName, GetAccessorName(type, typeName),
                 type.ContainingNamespace.IsGlobalNamespace ? null : type.ContainingNamespace.ToDisplayString(TypeFormat.WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Omitted)),
-                new(partials), isStruct, create, new(members.ToImmutable()));
+                new(partials), isStruct, create, new(members.ToImmutable()), new(inherited));
+
+            // libraries can have their own internal copies of framework types, and a copy of an attribute that the runtime
+            // has to understand is no use
+            bool IsAvailable(string name, bool mustBeFramework) => compilation.GetTypeByMetadataName(name) is { } found && compilation.IsSymbolAccessibleWithin(found, compilation.Assembly)
+                && (!mustBeFramework || SymbolEqualityComparer.Default.Equals(found.ContainingAssembly, compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly));
 
             bool CanUseUnsafeAccessor(INamedTypeSymbol declaringType) => haveUnsafeAccessor && !declaringType.IsGenericType && declaringType.ContainingType?.IsGenericType != true;
 

@@ -51,6 +51,7 @@ namespace FastMember.Generated
     [global::System.CodeDom.Compiler.GeneratedCode("FastMember", "2.0.0.0")]
     internal sealed class IDerived_cfaa15e2 : global::FastMember.GeneratedTypeAccessor
     {
+        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties, typeof(global::IBase))]
         public IDerived_cfaa15e2() : base(typeof(global::IDerived)) { }
 
         public override object this[object target, string name]

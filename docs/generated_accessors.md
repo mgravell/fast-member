@@ -38,9 +38,16 @@ These are created at runtime:
 - structs, and types with `init` or `readonly` members, before .NET 8
 - anything using non-public access, such as `TypeAccessor.Create(type, true)`
 
-## Native AOT
+## Trimming and native AOT
 
-Generated accessors work with native AOT, including with `ObjectReader`. Types without one throw `PlatformNotSupportedException`, so use `[GenerateAccessor]` if there is any doubt. You will still see trimming and AOT warnings for the parts of the library that work at runtime.
+Generated accessors work with native AOT, including with `ObjectReader`. Types without one throw `PlatformNotSupportedException`, so use `[GenerateAccessor]` if there is any doubt.
+
+`TypeAccessor.Create(typeof(Customer))` and `ObjectReader` give no trimming warnings. These do, because the compiler can't tell which members they need:
+
+- `ObjectAccessor.Create`, as it uses the actual type of the object; this is safe if that type has a generated accessor
+- non-public access
+
+With native AOT, the code that creates accessors at runtime is trimmed away, along with the dynamic language runtime. `ExpandoObject` still works, but other dynamic objects, and non-public access, throw `PlatformNotSupportedException`.
 
 ## Performance
 

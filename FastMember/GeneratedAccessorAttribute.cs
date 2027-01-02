@@ -1,8 +1,6 @@
 using System;
 using System.ComponentModel;
-#if NET
 using System.Diagnostics.CodeAnalysis;
-#endif
 
 namespace FastMember
 {
@@ -17,9 +15,7 @@ namespace FastMember
         /// Used on the type itself
         /// </summary>
         public GeneratedAccessorAttribute(
-#if NET
             [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
-#endif
             Type accessorType)
         {
             AccessorType = accessorType;
@@ -29,9 +25,7 @@ namespace FastMember
         /// Used on the assembly that contains the type, for types that can't be annotated
         /// </summary>
         public GeneratedAccessorAttribute(Type type,
-#if NET
             [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
-#endif
             Type accessorType)
         {
             Type = type;
@@ -46,9 +40,7 @@ namespace FastMember
         /// <summary>
         /// The accessor, which must be a <see cref="GeneratedTypeAccessor"/>
         /// </summary>
-#if NET
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
-#endif
         public Type AccessorType { get; }
     }
 }

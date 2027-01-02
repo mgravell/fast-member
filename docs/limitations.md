@@ -36,4 +36,4 @@ Members of dynamic objects can be read and written, but not listed: `GetMembersS
 
 ## Ahead-of-time compilation
 
-Where code can't be created at runtime, such as with native AOT, only types with a [generated accessor](generated_accessors.md) can be used. Non-public access is not available.
+Where code can't be created at runtime, such as with native AOT, only types with a [generated accessor](generated_accessors.md) can be used. Non-public access, and dynamic objects other than `ExpandoObject`, are not available.
