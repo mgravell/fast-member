@@ -117,7 +117,21 @@ namespace FastMember.Generator
                 }
                 return null;
             }
-            ITypeSymbol? GetTypeOf(string name) => GetArgument(name) is TypeOfExpressionSyntax expression ? model.GetTypeInfo(expression.Type, cancellationToken).Type : null;
+            ITypeSymbol? GetTypeOf(string name)
+            {
+                var value = GetArgument(name);
+                if (value is null or TypeOfExpressionSyntax) return Resolve(value, model);
+
+                // or a variable or field that starts as typeof(Foo). It might have changed since, but then the worst that
+                // can happen is an accessor that isn't used.
+                ISymbol? symbol = model.GetSymbolInfo(value, cancellationToken).Symbol;
+                if (symbol is not (ILocalSymbol or IFieldSymbol { IsReadOnly: true })) return null;
+                var initializer = (symbol.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken) as VariableDeclaratorSyntax)?.Initializer?.Value;
+                // a field can be in another file
+                return initializer is null ? null : Resolve(initializer, initializer.SyntaxTree == model.SyntaxTree ? model : model.Compilation.GetSemanticModel(initializer.SyntaxTree));
+            }
+            ITypeSymbol? Resolve(ExpressionSyntax? value, SemanticModel model)
+                => value is TypeOfExpressionSyntax expression ? model.GetTypeInfo(expression.Type, cancellationToken).Type : null;
             bool AllowsNonPublic() => GetArgument("allowNonPublicAccessors") is { } value && model.GetConstantValue(value, cancellationToken) is { HasValue: true, Value: true };
         }
     }

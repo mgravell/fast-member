@@ -149,6 +149,9 @@ namespace FastMember.Generator.Tests
 
         private class NotRequested { public int Value { get; set; } = 1; }
         internal class FromTypeOf { public int Value { get; set; } = 1; }
+        internal class FromLocal { public int Value { get; set; } = 1; }
+        internal class FromField { public int Value { get; set; } = 1; }
+        private static readonly Type fromField = typeof(FromField);
         internal class FromReader { public int Value { get; set; } = 1; }
         internal class FromObject { public int Value { get; set; } = 1; }
 
@@ -156,6 +159,9 @@ namespace FastMember.Generator.Tests
         public void UsagesAreDetected()
         {
             Assert.IsAssignableFrom<GeneratedTypeAccessor>(TypeAccessor.Create(typeof(FromTypeOf)));
+            var fromLocal = typeof(FromLocal);
+            Assert.IsAssignableFrom<GeneratedTypeAccessor>(TypeAccessor.Create(fromLocal));
+            Assert.IsAssignableFrom<GeneratedTypeAccessor>(TypeAccessor.Create(ComparisonTests.fromField));
             using (var reader = ObjectReader.Create(new[] { new FromReader() }))
             {
                 Assert.True(reader.Read());
