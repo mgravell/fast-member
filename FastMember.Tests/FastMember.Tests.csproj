@@ -14,8 +14,8 @@
     <TargetFrameworks />
     <TargetFramework>net10.0</TargetFramework>
     <PublishAot>true</PublishAot>
-    <!-- the tests themselves, and xunit, use reflection -->
-    <NoWarn>$(NoWarn);IL2026;IL2067;IL2070;IL2072;IL2075;IL2077;IL2080;IL2091;IL2104;IL2111;IL3000;IL3050;IL3053</NoWarn>
+    <!-- the tests themselves, and xunit, use reflection, and some tests are for types that are not supported -->
+    <NoWarn>$(NoWarn);FM0003;IL2026;IL2067;IL2070;IL2072;IL2075;IL2077;IL2080;IL2091;IL2104;IL2111;IL3000;IL3050;IL3053</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../FastMember.Shim/FastMember.csproj" />
