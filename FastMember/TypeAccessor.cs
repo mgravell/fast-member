@@ -106,6 +106,40 @@ namespace FastMember
             return new IgnoreCaseAccessor(CreateCore(type, allowNonPublicAccessors, false));
         }
 
+        /// <summary>
+        /// Get the value of a named member on the target instance, if there is a member with that name that can be read
+        /// </summary>
+        /// <returns>Whether the value was read; this is false only because of the name, so other problems, such as a target of the wrong type, are exceptions as usual</returns>
+        /// <exception cref="NotSupportedException">The target is a dynamic object other than <see cref="ExpandoObject"/>.</exception>
+        public virtual bool TryGet(object target, string name, out object? value)
+        {
+            if (name == null) throw new ArgumentNullException(nameof(name));
+            bool result = CanAccess(name, false);
+            value = result ? this[target, name] : null;
+            return result;
+        }
+
+        /// <summary>
+        /// Set the value of a named member on the target instance, if there is a member with that name that can be written
+        /// </summary>
+        /// <returns>Whether the value was written; this is false only because of the name, so other problems, such as a value of the wrong type, are exceptions as usual</returns>
+        /// <exception cref="NotSupportedException">The target is a dynamic object other than <see cref="ExpandoObject"/>.</exception>
+        public virtual bool TrySet(object target, string name, object? value)
+        {
+            if (name == null) throw new ArgumentNullException(nameof(name));
+            if (!CanAccess(name, true)) return false;
+            this[target, name] = value;
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the named member exists, and this accessor can read or write it
+        /// </summary>
+        /// <param name="name">The name of the member</param>
+        /// <param name="isWrite">Whether the member is to be written, rather than read</param>
+        protected virtual bool CanAccess(string name, bool isWrite)
+            => GetMembers().Any(x => x.Name == name && !x.IsIndexer && (isWrite ? x.CanWrite : x.CanRead));
+
         sealed class IgnoreCaseAccessor : TypeAccessor
         {
             private readonly TypeAccessor accessor;
@@ -127,6 +161,7 @@ namespace FastMember
             public override object CreateNew() => accessor.CreateNew();
             public override bool GetMembersSupported => accessor.GetMembersSupported;
             public override MemberSet GetMembers() => accessor.GetMembers();
+            protected override bool CanAccess(string name, bool isWrite) => accessor.CanAccess(ResolveName(name), isWrite);
 
             public override object? this[object target, string name]
             {
@@ -151,6 +186,8 @@ namespace FastMember
                 get { return CallSiteCache.GetValue(ResolveName(target, name), target); }
                 set { CallSiteCache.SetValue(ResolveName(target, name), target, value); }
             }
+            public override bool TryGet(object target, string name, out object? value) => CallSiteCache.TryGetValue(ResolveName(target, name), target, out value);
+            public override bool TrySet(object target, string name, object? value) => CallSiteCache.TrySetValue(ResolveName(target, name), target, value);
 
             private static string ResolveName(object target, string name)
             {
@@ -180,6 +217,8 @@ namespace FastMember
                 get { return CallSiteCache.GetValue(name, target); }
                 set { CallSiteCache.SetValue(name, target, value); }
             }
+            public override bool TryGet(object target, string name, out object? value) => CallSiteCache.TryGetValue(name, target, out value);
+            public override bool TrySet(object target, string name, object? value) => CallSiteCache.TrySetValue(name, target, value);
         }
 
         private static AssemblyBuilder? assembly;
@@ -193,7 +232,7 @@ namespace FastMember
 
         static readonly MethodInfo tryGetValue = typeof(Dictionary<string, int>).GetMethod("TryGetValue")!;
         [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The backing field is only for non-public access, which has RequiresUnreferencedCode")]
-        private static void WriteMapImpl(ILGenerator il, Type type, List<MemberInfo> members, FieldBuilder? mapField, bool allowNonPublicAccessors, bool isGet)
+        private static void WriteMapImpl(ILGenerator il, Type type, List<MemberInfo> members, FieldBuilder? mapField, bool allowNonPublicAccessors, bool isGet, HashSet<string> accessible)
         {
             OpCode obj, index, value;
 
@@ -320,7 +359,8 @@ namespace FastMember
                         isFail = false;
                     }
                 }
-                if (isFail)
+                if (!isFail) accessible.Add(member.Name);
+                else
                 {
                     il.Emit(OpCodes.Ldstr, "name");
                     il.Emit(OpCodes.Ldstr, member.Name);
@@ -359,6 +399,18 @@ namespace FastMember
                 return members ?? (members = new MemberSet(Type, AllowNonPublicAccessors));
             }
             internal virtual bool AllowNonPublicAccessors => false;
+
+            // the names that can be used; these are only missing if this was not created by us
+            private HashSet<string>? readable, writable;
+            internal void SetAccessible(HashSet<string> readable, HashSet<string> writable)
+            {
+                this.readable = readable;
+                this.writable = writable;
+            }
+            /// <summary>
+            /// Whether the named member exists, and this accessor can read or write it
+            /// </summary>
+            protected override bool CanAccess(string name, bool isWrite) => (isWrite ? writable : readable)?.Contains(name) ?? base.CanAccess(name, isWrite);
         }
         sealed class DelegateAccessor : RuntimeTypeAccessor
         {
@@ -488,6 +540,7 @@ namespace FastMember
                 ctor = type.GetConstructor(Type.EmptyTypes);
             }
             ILGenerator il;
+            HashSet<string> readable = new HashSet<string>(), writable = new HashSet<string>();
             if (hasNonPublicMembers || !IsFullyPublic(type, props, allowNonPublicAccessors))
             {
                 // an interface cannot own a DynamicMethod
@@ -496,8 +549,8 @@ namespace FastMember
                     : new DynamicMethod(type.FullName + suffix, returnType, args, type, true);
                 DynamicMethod dynGetter = NewMethod("_get", typeof(object), new Type[] { typeof(int), typeof(object) }),
                               dynSetter = NewMethod("_set", null, new Type[] { typeof(int), typeof(object), typeof(object) });
-                WriteMapImpl(dynGetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, true);
-                WriteMapImpl(dynSetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, false);
+                WriteMapImpl(dynGetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, true, readable);
+                WriteMapImpl(dynSetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, false, writable);
                 DynamicMethod? dynCtor = null;
                 if (ctor != null)
                 {
@@ -506,11 +559,13 @@ namespace FastMember
                     il.Emit(OpCodes.Newobj, ctor);
                     il.Emit(OpCodes.Ret);
                 }
-                return new DelegateAccessor(
+                var delegateAccessor = new DelegateAccessor(
                     map,
                     (Func<int, object, object?>)dynGetter.CreateDelegate(typeof(Func<int, object, object>)),
                     (Action<int, object, object?>)dynSetter.CreateDelegate(typeof(Action<int, object, object>)),
                     dynCtor == null ? null : (Func<object>)dynCtor.CreateDelegate(typeof(Func<object>)), type, allowNonPublicAccessors);
+                delegateAccessor.SetAccessible(readable, writable);
+                return delegateAccessor;
             }
 
             // note this region is synchronized; only one is being created at a time so we don't need to stress about the builders
@@ -538,12 +593,12 @@ namespace FastMember
             MethodInfo baseGetter = indexer.GetGetMethod()!, baseSetter = indexer.GetSetMethod()!;
             MethodBuilder body = tb.DefineMethod(baseGetter.Name, baseGetter.Attributes & ~MethodAttributes.Abstract, typeof(object), new Type[] { typeof(object), typeof(string) });
             il = body.GetILGenerator();
-            WriteMapImpl(il, type, members, mapField, allowNonPublicAccessors, true);
+            WriteMapImpl(il, type, members, mapField, allowNonPublicAccessors, true, readable);
             tb.DefineMethodOverride(body, baseGetter);
 
             body = tb.DefineMethod(baseSetter.Name, baseSetter.Attributes & ~MethodAttributes.Abstract, null, new Type[] { typeof(object), typeof(string), typeof(object) });
             il = body.GetILGenerator();
-            WriteMapImpl(il, type, members, mapField, allowNonPublicAccessors, false);
+            WriteMapImpl(il, type, members, mapField, allowNonPublicAccessors, false, writable);
             tb.DefineMethodOverride(body, baseSetter);
 
             MethodInfo baseMethod;
@@ -572,7 +627,8 @@ namespace FastMember
             il.Emit(OpCodes.Ret);
             tb.DefineMethodOverride(body, baseMethod);
 
-            var accessor = (TypeAccessor)Activator.CreateInstance(tb.CreateTypeInfo()!.AsType(), map)!;
+            var accessor = (RuntimeTypeAccessor)Activator.CreateInstance(tb.CreateTypeInfo()!.AsType(), map)!;
+            accessor.SetAccessible(readable, writable);
             return accessor;
         }
 
