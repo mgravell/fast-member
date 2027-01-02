@@ -2,8 +2,10 @@
 using System.Collections;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Dynamic;
 using System.Linq;
 
@@ -41,62 +43,83 @@ namespace FastMember
         /// Provides a type-specific accessor, allowing by-name access for all objects of that type
         /// </summary>
         /// <remarks>The accessor is cached internally; a pre-existing accessor may be returned</remarks>
-        public static TypeAccessor Create(Type type)
+        public static TypeAccessor Create([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type)
         {
-            return Create(type, false);
+            return CreateCore(type, false, false);
         }
 
         /// <summary>
         /// Provides a type-specific accessor, allowing by-name access for all objects of that type
         /// </summary>
+        /// <param name="type">The type to access</param>
+        /// <param name="allowNonPublicAccessors">Whether to include non-public fields and properties, and the non-public accessors of public properties</param>
         /// <remarks>The accessor is cached internally; a pre-existing accessor may be returned</remarks>
-        public static TypeAccessor Create(Type type, bool allowNonPublicAccessors)
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
+        public static TypeAccessor Create([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
         {
-            return Create(type, allowNonPublicAccessors, false);
+            return CreateCore(type, allowNonPublicAccessors, false);
         }
 
         /// <summary>
         /// Creates or retrieves an accessor for the specified type.
         /// </summary>
         /// <param name="type">The type to access.</param>
-        /// <param name="allowNonPublicAccessors">Whether to allow non-public accessors.</param>
+        /// <param name="allowNonPublicAccessors">Whether to include non-public fields and properties, and the non-public accessors of public properties</param>
         /// <param name="ignoreCase">Whether to fall back from an exact match to an ordinal case-insensitive match.</param>
         /// <exception cref="NotSupportedException">Case-insensitive lookup was requested for a dynamic type other than <see cref="ExpandoObject"/>.</exception>
         /// <remarks>An ambiguous fallback lookup throws <see cref="AmbiguousMatchException"/> when reading or writing.</remarks>
-        public static TypeAccessor Create(Type type, bool allowNonPublicAccessors, bool ignoreCase)
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
+        public static TypeAccessor Create([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors, bool ignoreCase)
+        {
+            return CreateCore(type, allowNonPublicAccessors, ignoreCase);
+        }
+
+        private static TypeAccessor CreateCore([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors, bool ignoreCase)
         {
             if (type == null) throw new ArgumentNullException("type");
             var lookup = allowNonPublicAccessors ? nonPublicAccessors : publicAccessorsOnly;
             if (ignoreCase)
                 lookup = allowNonPublicAccessors ? nonPublicIgnoreCaseAccessors : publicIgnoreCaseAccessors;
-            TypeAccessor obj = (TypeAccessor)lookup[type];
+            TypeAccessor? obj = (TypeAccessor?)lookup[type];
             if (obj != null) return obj;
 
             lock (accessorLock)
             {
                 // double-check
-                obj = (TypeAccessor)lookup[type];
+                obj = (TypeAccessor?)lookup[type];
                 if (obj != null) return obj;
 
-                obj = CreateNew(type, allowNonPublicAccessors, ignoreCase);
+                // generated accessors only have the public members
+                obj = ignoreCase ? CreateIgnoreCase(type, allowNonPublicAccessors) : (allowNonPublicAccessors ? null : GeneratedTypeAccessor.TryCreate(type)) ?? CreateNew(type, allowNonPublicAccessors);
 
                 lookup[type] = obj;
                 return obj;
             }
         }
 
+        // this only changes how names are found, so it wraps the usual accessor, whether that is generated or not
+        private static TypeAccessor CreateIgnoreCase([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
+        {
+            if (type == typeof(ExpandoObject)) return ExpandoIgnoreCaseAccessor.Singleton;
+            if (typeof(IDynamicMetaObjectProvider).IsAssignableFrom(type))
+                throw new NotSupportedException("Case-insensitive lookup of dynamic members is supported only for ExpandoObject.");
+            return new IgnoreCaseAccessor(CreateCore(type, allowNonPublicAccessors, false));
+        }
+
         sealed class IgnoreCaseAccessor : TypeAccessor
         {
             private readonly TypeAccessor accessor;
-            private readonly Dictionary<string, int> exactNames;
-            private readonly Dictionary<string, string> fallbackNames =
-                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            private readonly HashSet<string> exactNames;
+            // null if ambiguous
+            private readonly Dictionary<string, string?> fallbackNames =
+                new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 
-            public IgnoreCaseAccessor(TypeAccessor accessor, Dictionary<string, int> exactNames)
+            public IgnoreCaseAccessor(TypeAccessor accessor)
             {
                 this.accessor = accessor;
-                this.exactNames = exactNames;
-                foreach (var name in exactNames.Keys)
+                // a name can be repeated, if a derived type hides a member
+                exactNames = new HashSet<string>(accessor.GetMembers().Where(x => !x.IsIndexer).Select(x => x.Name));
+                foreach (var name in exactNames)
                     fallbackNames[name] = fallbackNames.ContainsKey(name) ? null : name;
             }
 
@@ -105,7 +128,7 @@ namespace FastMember
             public override bool GetMembersSupported => accessor.GetMembersSupported;
             public override MemberSet GetMembers() => accessor.GetMembers();
 
-            public override object this[object target, string name]
+            public override object? this[object target, string name]
             {
                 get { return accessor[target, ResolveName(name)]; }
                 set { accessor[target, ResolveName(name)] = value; }
@@ -113,8 +136,8 @@ namespace FastMember
 
             private string ResolveName(string name)
             {
-                if (exactNames.ContainsKey(name) || !fallbackNames.TryGetValue(name, out var match))
-                    return name;
+                if (name == null || exactNames.Contains(name) || !fallbackNames.TryGetValue(name, out var match))
+                    return name!; // including if missing, so that the usual exception is thrown
                 return match ?? throw AmbiguousName(name);
             }
         }
@@ -123,7 +146,7 @@ namespace FastMember
         {
             public static readonly ExpandoIgnoreCaseAccessor Singleton = new ExpandoIgnoreCaseAccessor();
 
-            public override object this[object target, string name]
+            public override object? this[object target, string name]
             {
                 get { return CallSiteCache.GetValue(ResolveName(target, name), target); }
                 set { CallSiteCache.SetValue(ResolveName(target, name), target, value); }
@@ -131,10 +154,10 @@ namespace FastMember
 
             private static string ResolveName(object target, string name)
             {
-                var members = (IDictionary<string, object>)(ExpandoObject)target;
+                var members = (IDictionary<string, object?>)(ExpandoObject)target;
                 if (members.ContainsKey(name)) return name;
 
-                string match = null;
+                string? match = null;
                 foreach (var candidate in members.Keys)
                 {
                     if (!StringComparer.OrdinalIgnoreCase.Equals(candidate, name)) continue;
@@ -152,15 +175,15 @@ namespace FastMember
         {
             public static readonly DynamicAccessor Singleton = new DynamicAccessor();
             private DynamicAccessor() { }
-            public override object this[object target, string name]
+            public override object? this[object target, string name]
             {
                 get { return CallSiteCache.GetValue(name, target); }
                 set { CallSiteCache.SetValue(name, target, value); }
             }
         }
 
-        private static AssemblyBuilder assembly;
-        private static ModuleBuilder module;
+        private static AssemblyBuilder? assembly;
+        private static ModuleBuilder? module;
         private static int counter;
 
         private static int GetNextCounterValue()
@@ -168,8 +191,9 @@ namespace FastMember
             return Interlocked.Increment(ref counter);
         }
 
-        static readonly MethodInfo tryGetValue = typeof(Dictionary<string, int>).GetMethod("TryGetValue");
-        private static void WriteMapImpl(ILGenerator il, Type type, List<MemberInfo> members, FieldBuilder mapField, bool allowNonPublicAccessors, bool isGet)
+        static readonly MethodInfo tryGetValue = typeof(Dictionary<string, int>).GetMethod("TryGetValue")!;
+        [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The backing field is only for non-public access, which has RequiresUnreferencedCode")]
+        private static void WriteMapImpl(ILGenerator il, Type type, List<MemberInfo> members, FieldBuilder? mapField, bool allowNonPublicAccessors, bool isGet)
         {
             OpCode obj, index, value;
 
@@ -203,7 +227,9 @@ namespace FastMember
             il.Emit(OpCodes.Switch, labels);
             il.MarkLabel(fail);
             il.Emit(OpCodes.Ldstr, "name");
-            il.Emit(OpCodes.Newobj, typeof(ArgumentOutOfRangeException).GetConstructor(new Type[] { typeof(string) }));
+            il.Emit(mapField == null ? OpCodes.Ldnull : OpCodes.Ldarg_2); // without a map, DelegateAccessor has already checked the name
+            il.Emit(OpCodes.Ldstr, GetNotFoundMessage(type));
+            il.Emit(OpCodes.Newobj, outOfRangeCtor);
             il.Emit(OpCodes.Throw);
             for (int i = 0; i < labels.Length; i++)
             {
@@ -246,7 +272,7 @@ namespace FastMember
                         {
                             isValid = false; // can't assign indirectly to ref-readonly
                         }
-                        propType = propType.GetElementType(); // from "ref Foo" to "Foo"
+                        propType = propType.GetElementType()!; // from "ref Foo" to "Foo"
                     }
 
                     var accessor = (isGet | isByRef) ? prop.GetGetMethod(allowNonPublicAccessors) : prop.GetSetMethod(allowNonPublicAccessors);
@@ -254,14 +280,14 @@ namespace FastMember
                     {
                         // No getter/setter, use backing field instead if it exists
                         var backingField = $"<{prop.Name}>k__BackingField";
-                        field = prop.DeclaringType?.GetField(backingField, BindingFlags.Instance | BindingFlags.NonPublic);
+                        var backing = prop.DeclaringType?.GetField(backingField, BindingFlags.Instance | BindingFlags.NonPublic);
 
-                        if (field != null)
+                        if (backing != null)
                         {
-                            WriteField(field);
+                            WriteField(backing);
                         }
                     }
-                    else if (isValid && prop.CanRead && accessor != null)
+                    else if (isValid && accessor != null)
                     {
                         il.Emit(obj);
                         Cast(il, type, true); // cast the input object to the right target type
@@ -294,11 +320,20 @@ namespace FastMember
                         isFail = false;
                     }
                 }
-                if (isFail) il.Emit(OpCodes.Br, fail);
+                if (isFail)
+                {
+                    il.Emit(OpCodes.Ldstr, "name");
+                    il.Emit(OpCodes.Ldstr, member.Name);
+                    il.Emit(OpCodes.Ldstr, GetCannotAccessMessage(type, isGet));
+                    il.Emit(OpCodes.Newobj, outOfRangeCtor);
+                    il.Emit(OpCodes.Throw);
+                }
             }
         }
 
-        private static readonly MethodInfo strinqEquals = typeof(string).GetMethod("op_Equality", new Type[] { typeof(string), typeof(string) });
+        private static readonly ConstructorInfo outOfRangeCtor = typeof(ArgumentOutOfRangeException).GetConstructor(new Type[] { typeof(string), typeof(object), typeof(string) })!;
+        internal static string GetNotFoundMessage(Type type) => $"The member was not found on type '{type}'.";
+        internal static string GetCannotAccessMessage(Type type, bool isGet) => $"The member cannot be {(isGet ? "read" : "written")} on type '{type}'.";
 
         /// <summary>
         /// A TypeAccessor based on a Type implementation, with available member metadata
@@ -308,86 +343,115 @@ namespace FastMember
             /// <summary>
             /// Returns the Type represented by this accessor
             /// </summary>
+            [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)]
             protected abstract Type Type { get; }
 
             /// <summary>
             /// Can this type be queried for member availability?
             /// </summary>
             public override bool GetMembersSupported { get { return true; } }
-            private MemberSet members;
+            private MemberSet? members;
             /// <summary>
             /// Query the members available for this type
             /// </summary>
             public override MemberSet GetMembers()
             {
-                return members ?? (members = new MemberSet(Type));
+                return members ?? (members = new MemberSet(Type, AllowNonPublicAccessors));
             }
+            internal virtual bool AllowNonPublicAccessors => false;
         }
         sealed class DelegateAccessor : RuntimeTypeAccessor
         {
             private readonly Dictionary<string, int> map;
-            private readonly Func<int, object, object> getter;
-            private readonly Action<int, object, object> setter;
-            private readonly Func<object> ctor;
+            private readonly Func<int, object, object?> getter;
+            private readonly Action<int, object, object?> setter;
+            private readonly Func<object>? ctor;
+            [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)]
             private readonly Type type;
+            private readonly bool allowNonPublicAccessors;
+            [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)]
             protected override Type Type
             {
                 get { return type; }
             }
-            public DelegateAccessor(Dictionary<string, int> map, Func<int, object, object> getter, Action<int, object, object> setter, Func<object> ctor, Type type)
+            internal override bool AllowNonPublicAccessors => allowNonPublicAccessors;
+            public DelegateAccessor(Dictionary<string, int> map, Func<int, object, object?> getter, Action<int, object, object?> setter, Func<object>? ctor, [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
             {
                 this.map = map;
                 this.getter = getter;
                 this.setter = setter;
                 this.ctor = ctor;
                 this.type = type;
+                this.allowNonPublicAccessors = allowNonPublicAccessors;
             }
             public override bool CreateNewSupported { get { return ctor != null; } }
             public override object CreateNew()
             {
                 return ctor != null ? ctor() : base.CreateNew();
             }
-            public override object this[object target, string name]
+            public override object? this[object target, string name]
             {
                 get
                 {
                     int index;
                     if (map.TryGetValue(name, out index)) return getter(index, target);
-                    else throw new ArgumentOutOfRangeException("name");
+                    else throw new ArgumentOutOfRangeException(nameof(name), name, GetNotFoundMessage(type));
                 }
                 set
                 {
                     int index;
                     if (map.TryGetValue(name, out index)) setter(index, target, value);
-                    else throw new ArgumentOutOfRangeException("name");
+                    else throw new ArgumentOutOfRangeException(nameof(name), name, GetNotFoundMessage(type));
                 }
             }
         }
+
         private static bool IsFullyPublic(Type type, PropertyInfo[] props, bool allowNonPublicAccessors)
         {
-            while (type.IsNestedPublic) type = type.DeclaringType;
-            if (!type.IsPublic) return false;
+            if (!type.IsVisible) return false;
+            if (IsCollectible(type)) return false; // our assembly isn't collectible, so can't refer to it
 
             if (allowNonPublicAccessors)
             {
                 for (int i = 0; i < props.Length; i++)
                 {
-                    if (props[i].GetGetMethod(true) != null && props[i].GetGetMethod(false) == null) return false; // non-public getter
-                    if (props[i].GetSetMethod(true) != null && props[i].GetSetMethod(false) == null) return false; // non-public setter
+                    // either non-public, or missing, in which case we might use the (private) backing field
+                    if (props[i].GetGetMethod(false) == null || props[i].GetSetMethod(false) == null) return false;
                 }
             }
 
             return true;
         }
-        static TypeAccessor CreateNew(Type type, bool allowNonPublicAccessors, bool ignoreCase)
+
+        private static bool IsCollectible(Type type)
+        {
+#if NET
+            return type.IsCollectible;
+#else
+            // can't ask, but a dynamic assembly might be
+            return type.Assembly.IsDynamic || (type.IsGenericType && type.GetGenericArguments().Any(IsCollectible));
+#endif
+        }
+        [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "This checks IsDynamicCodeSupported, but the analyzer only understands that from .NET 9")]
+        static TypeAccessor CreateNew([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
         {
             if (typeof(IDynamicMetaObjectProvider).IsAssignableFrom(type))
             {
-                if (!ignoreCase) return DynamicAccessor.Singleton;
-                if (type == typeof(ExpandoObject)) return ExpandoIgnoreCaseAccessor.Singleton;
-                throw new NotSupportedException("Case-insensitive lookup of dynamic members is supported only for ExpandoObject.");
+                return DynamicAccessor.Singleton;
             }
+            if (RuntimeFeature.IsDynamicCodeSupported) return Emit(type, allowNonPublicAccessors);
 
+            throw new PlatformNotSupportedException(allowNonPublicAccessors
+                ? $"Non-public access to type '{type}' is not supported, because code can't be created at runtime on this platform."
+                : $"Type '{type}' has no generated accessor, and one can't be created at runtime on this platform. Add [GenerateAccessor] to the type.");
+        }
+
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The new type derives from RuntimeTypeAccessor, but does not use these")]
+        [UnconditionalSuppressMessage("Trimming", "IL2110", Justification = "The new type derives from RuntimeTypeAccessor, but does not use these")]
+        [UnconditionalSuppressMessage("Trimming", "IL2111", Justification = "The new type derives from RuntimeTypeAccessor, but does not use these")]
+        [RequiresDynamicCode("Creates code at runtime")]
+        private static TypeAccessor Emit([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
+        {
             PropertyInfo[] props = type.GetTypeAndInterfaceProperties(BindingFlags.Public | BindingFlags.Instance);
             FieldInfo[] fields = type.GetFields(BindingFlags.Public | BindingFlags.Instance);
             Dictionary<string, int> map = new Dictionary<string, int>();
@@ -403,19 +467,38 @@ namespace FastMember
             }
             foreach (var field in fields) if (!map.ContainsKey(field.Name)) { map.Add(field.Name, i++); members.Add(field); }
 
-            ConstructorInfo ctor = null;
+            bool hasNonPublicMembers = false;
+            if (allowNonPublicAccessors)
+            {
+                // these are last so that a public member always wins
+                foreach (var member in type.GetNonPublicMembers())
+                {
+                    if (!map.ContainsKey(member.Name))
+                    {
+                        map.Add(member.Name, i++);
+                        members.Add(member);
+                        hasNonPublicMembers = true;
+                    }
+                }
+            }
+
+            ConstructorInfo? ctor = null;
             if (type.IsClass && !type.IsAbstract)
             {
                 ctor = type.GetConstructor(Type.EmptyTypes);
             }
             ILGenerator il;
-            if (!IsFullyPublic(type, props, allowNonPublicAccessors))
+            if (hasNonPublicMembers || !IsFullyPublic(type, props, allowNonPublicAccessors))
             {
-                DynamicMethod dynGetter = new DynamicMethod(type.FullName + "_get", typeof(object), new Type[] { typeof(int), typeof(object) }, type, true),
-                              dynSetter = new DynamicMethod(type.FullName + "_set", null, new Type[] { typeof(int), typeof(object), typeof(object) }, type, true);
+                // an interface cannot own a DynamicMethod
+                DynamicMethod NewMethod(string suffix, Type? returnType, Type[] args) => type.IsInterface
+                    ? new DynamicMethod(type.FullName + suffix, returnType, args, type.Module, true)
+                    : new DynamicMethod(type.FullName + suffix, returnType, args, type, true);
+                DynamicMethod dynGetter = NewMethod("_get", typeof(object), new Type[] { typeof(int), typeof(object) }),
+                              dynSetter = NewMethod("_set", null, new Type[] { typeof(int), typeof(object), typeof(object) });
                 WriteMapImpl(dynGetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, true);
                 WriteMapImpl(dynSetter.GetILGenerator(), type, members, null, allowNonPublicAccessors, false);
-                DynamicMethod dynCtor = null;
+                DynamicMethod? dynCtor = null;
                 if (ctor != null)
                 {
                     dynCtor = new DynamicMethod(type.FullName + "_ctor", typeof(object), Type.EmptyTypes, type, true);
@@ -423,23 +506,22 @@ namespace FastMember
                     il.Emit(OpCodes.Newobj, ctor);
                     il.Emit(OpCodes.Ret);
                 }
-                var delegateAccessor = new DelegateAccessor(
+                return new DelegateAccessor(
                     map,
-                    (Func<int, object, object>)dynGetter.CreateDelegate(typeof(Func<int, object, object>)),
-                    (Action<int, object, object>)dynSetter.CreateDelegate(typeof(Action<int, object, object>)),
-                    dynCtor == null ? null : (Func<object>)dynCtor.CreateDelegate(typeof(Func<object>)), type);
-                return ignoreCase ? (TypeAccessor)new IgnoreCaseAccessor(delegateAccessor, map) : delegateAccessor;
+                    (Func<int, object, object?>)dynGetter.CreateDelegate(typeof(Func<int, object, object>)),
+                    (Action<int, object, object?>)dynSetter.CreateDelegate(typeof(Action<int, object, object>)),
+                    dynCtor == null ? null : (Func<object>)dynCtor.CreateDelegate(typeof(Func<object>)), type, allowNonPublicAccessors);
             }
 
             // note this region is synchronized; only one is being created at a time so we don't need to stress about the builders
             if (assembly == null)
             {
-                AssemblyName name = new AssemblyName("FastMember_dynamic");
-                assembly = AssemblyBuilder.DefineDynamicAssembly(name, AssemblyBuilderAccess.Run);
-                module = assembly.DefineDynamicModule(name.Name);
+                const string Name = "FastMember_dynamic";
+                assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName(Name), AssemblyBuilderAccess.Run);
+                module = assembly.DefineDynamicModule(Name);
             }
             TypeAttributes attribs = typeof(TypeAccessor).Attributes;
-            TypeBuilder tb = module.DefineType("FastMember_dynamic." + type.Name + "_" + GetNextCounterValue(),
+            TypeBuilder tb = module!.DefineType("FastMember_dynamic." + type.Name + "_" + GetNextCounterValue(),
                 (attribs | TypeAttributes.Sealed | TypeAttributes.Public) & ~(TypeAttributes.Abstract | TypeAttributes.NotPublic), typeof(RuntimeTypeAccessor));
 
             il = tb.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, new[] {
@@ -452,8 +534,8 @@ namespace FastMember
             il.Emit(OpCodes.Ret);
 
 
-            PropertyInfo indexer = typeof(TypeAccessor).GetProperty("Item");
-            MethodInfo baseGetter = indexer.GetGetMethod(), baseSetter = indexer.GetSetMethod();
+            PropertyInfo indexer = typeof(TypeAccessor).GetProperty("Item")!;
+            MethodInfo baseGetter = indexer.GetGetMethod()!, baseSetter = indexer.GetSetMethod()!;
             MethodBuilder body = tb.DefineMethod(baseGetter.Name, baseGetter.Attributes & ~MethodAttributes.Abstract, typeof(object), new Type[] { typeof(object), typeof(string) });
             il = body.GetILGenerator();
             WriteMapImpl(il, type, members, mapField, allowNonPublicAccessors, true);
@@ -467,14 +549,14 @@ namespace FastMember
             MethodInfo baseMethod;
             if (ctor != null)
             {
-                baseMethod = typeof(TypeAccessor).GetProperty("CreateNewSupported").GetGetMethod();
+                baseMethod = typeof(TypeAccessor).GetProperty("CreateNewSupported")!.GetGetMethod()!;
                 body = tb.DefineMethod(baseMethod.Name, baseMethod.Attributes, baseMethod.ReturnType, Type.EmptyTypes);
                 il = body.GetILGenerator();
                 il.Emit(OpCodes.Ldc_I4_1);
                 il.Emit(OpCodes.Ret);
                 tb.DefineMethodOverride(body, baseMethod);
 
-                baseMethod = typeof(TypeAccessor).GetMethod("CreateNew");
+                baseMethod = typeof(TypeAccessor).GetMethod("CreateNew")!;
                 body = tb.DefineMethod(baseMethod.Name, baseMethod.Attributes, baseMethod.ReturnType, Type.EmptyTypes);
                 il = body.GetILGenerator();
                 il.Emit(OpCodes.Newobj, ctor);
@@ -482,16 +564,16 @@ namespace FastMember
                 tb.DefineMethodOverride(body, baseMethod);
             }
 
-            baseMethod = typeof(RuntimeTypeAccessor).GetProperty("Type", BindingFlags.NonPublic | BindingFlags.Instance).GetGetMethod(true);
+            baseMethod = typeof(RuntimeTypeAccessor).GetProperty("Type", BindingFlags.NonPublic | BindingFlags.Instance)!.GetGetMethod(true)!;
             body = tb.DefineMethod(baseMethod.Name, baseMethod.Attributes & ~MethodAttributes.Abstract, baseMethod.ReturnType, Type.EmptyTypes);
             il = body.GetILGenerator();
             il.Emit(OpCodes.Ldtoken, type);
-            il.Emit(OpCodes.Call, typeof(Type).GetMethod("GetTypeFromHandle"));
+            il.Emit(OpCodes.Call, typeof(Type).GetMethod("GetTypeFromHandle")!);
             il.Emit(OpCodes.Ret);
             tb.DefineMethodOverride(body, baseMethod);
 
-            var accessor = (TypeAccessor)Activator.CreateInstance(tb.CreateTypeInfo().AsType(), map);
-            return ignoreCase ? new IgnoreCaseAccessor(accessor, map) : accessor;
+            var accessor = (TypeAccessor)Activator.CreateInstance(tb.CreateTypeInfo()!.AsType(), map)!;
+            return accessor;
         }
 
         private static void Cast(ILGenerator il, Type type, bool valueAsPointer)
@@ -517,7 +599,7 @@ namespace FastMember
         /// <summary>
         /// Get or set the value of a named member on the target instance
         /// </summary>
-        public abstract object this[object target, string name]
+        public abstract object? this[object target, string name]
         {
             get;
             set;

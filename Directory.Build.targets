@@ -1,0 +1,12 @@
+<Project>
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)Readme.md" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)FastMember.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+  <!-- With the height in the prerelease label, the file version is the same in every preview (such as "2.0"). -->
+  <Target Name="AddHeightToFileVersion" AfterTargets="GetBuildVersion">
+    <PropertyGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(AssemblyFileVersion)', '^\d+\.\d+$'))">
+      <AssemblyFileVersion>$(AssemblyFileVersion).0.$(GitVersionHeight)</AssemblyFileVersion>
+    </PropertyGroup>
+  </Target>
+</Project>

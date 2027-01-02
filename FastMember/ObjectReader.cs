@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
 namespace FastMember
@@ -11,20 +12,20 @@ namespace FastMember
     /// Provides a means of reading a sequence of objects as a data-reader, for example
     /// for use with SqlBulkCopy or other data-base oriented code
     /// </summary>
-    public class ObjectReader : DbDataReader
+    public partial class ObjectReader : DbDataReader
     {
-        private IEnumerator source;
+        private IEnumerator? source;
         private readonly TypeAccessor accessor;
         private readonly string[] memberNames;
-        private readonly Type[] effectiveTypes;
-        private readonly BitArray allowNull;
+        private readonly Type[]? effectiveTypes;
+        private readonly BitArray? allowNull;
 
         /// <summary>
         /// Creates a new ObjectReader instance for reading the supplied data
         /// </summary>
         /// <param name="source">The sequence of objects to represent</param>
         /// <param name="members">The members that should be exposed to the reader</param>
-        public static ObjectReader Create<T>(IEnumerable<T> source, params string[] members)
+        public static ObjectReader Create<[DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] T>(IEnumerable<T> source, params string[]? members)
         {
             return new ObjectReader(typeof(T), source, members);
         }
@@ -35,22 +36,28 @@ namespace FastMember
         /// <param name="type">The expected Type of the information to be read</param>
         /// <param name="source">The sequence of objects to represent</param>
         /// <param name="members">The members that should be exposed to the reader</param>
-        public ObjectReader(Type type, IEnumerable source, params string[] members)
+        public ObjectReader([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, IEnumerable source, params string[]? members)
+            : this(source == null ? throw new ArgumentOutOfRangeException("source") : members, type)
         {
-            if (source == null) throw new ArgumentOutOfRangeException("source");
+            this.source = source.GetEnumerator();
+        }
 
-            
-
-            bool allMembers = members == null || members.Length == 0;
+        // everything except the source, which the caller must supply
+        private ObjectReader(string[]? members, [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type)
+        {
+            members ??= Array.Empty<string>();
+            bool allMembers = members.Length == 0;
 
             this.accessor = TypeAccessor.Create(type);
             if (accessor.GetMembersSupported)
             {
-                // Sort members by ordinal first and then by name.
-                var typeMembers = this.accessor.GetMembers().OrderBy(p => p.Ordinal).ToList();
+                // Sort members by ordinal first and then by name. Indexers need arguments, so can't be columns.
+                var typeMembers = this.accessor.GetMembers().Where(p => !p.IsIndexer).OrderBy(p => p.Ordinal).ToList();
 
                 if (allMembers)
                 {
+                    if (typeMembers.Count == 0) throw new InvalidOperationException($"Type '{type}' has no public fields or properties to use as columns. For a sequence of simple values, wrap each value in an object; for a sequence of a base type, such as object, specify the actual type.");
+
                     members = new string[typeMembers.Count];
                     for (int i = 0; i < members.Length; i++)
                     {
@@ -62,13 +69,14 @@ namespace FastMember
                 this.effectiveTypes = new Type[members.Length];
                 for (int i = 0; i < members.Length; i++)
                 {
-                    Type memberType = null;
-                    bool allowNull = true;
+                    Type? memberType = null;
+                    bool allowNull = true, found = false;
                     string hunt = members[i];
                     foreach (var member in typeMembers)
                     {
                         if (member.Name == hunt)
                         {
+                            found = true;
                             if (memberType == null)
                             {
                                 var tmp = member.Type;
@@ -85,6 +93,7 @@ namespace FastMember
                             }
                         }
                     }
+                    if (!found) throw new ArgumentOutOfRangeException(nameof(members), hunt, TypeAccessor.GetNotFoundMessage(type));
                     this.allowNull[i] = allowNull;
                     this.effectiveTypes[i] = memberType ?? typeof(object);
                 }
@@ -96,11 +105,9 @@ namespace FastMember
 
             this.current = null;
             this.memberNames = (string[])members.Clone();
-
-            this.source = source.GetEnumerator();
         }
 
-        object current;
+        object? current;
 
 
         public override int Depth
@@ -108,9 +115,12 @@ namespace FastMember
             get { return 0; }
         }
 
+        [UnconditionalSuppressMessage("Trimming", "IL2111", Justification = "This is from using typeof(Type) as a column type, which is never accessed by name")]
         public override DataTable GetSchemaTable()
         {
-            // these are the columns used by DataTable load
+            // These are the columns used by DataTable load, plus those needed by SqlClient for table-valued parameters.
+            // NumericPrecision is deliberately missing, so that SqlClient rejects decimals; if it is present but
+            // empty, they are silently truncated to whole numbers, and we can't know the correct value.
             DataTable table = new DataTable
             {
                 Columns =
@@ -119,10 +129,12 @@ namespace FastMember
                     {"ColumnName", typeof(string)},
                     {"DataType", typeof(Type)},
                     {"ColumnSize", typeof(int)},
-                    {"AllowDBNull", typeof(bool)}
+                    {"AllowDBNull", typeof(bool)},
+                    {"IsKey", typeof(bool)},
+                    {"NumericScale", typeof(short)}
                 }
             };
-            object[] rowData = new object[5];
+            object[] rowData = new object[7];
             for (int i = 0; i < memberNames.Length; i++)
             {
                 rowData[0] = i;
@@ -130,6 +142,8 @@ namespace FastMember
                 rowData[2] = effectiveTypes == null ? typeof(object) : effectiveTypes[i];
                 rowData[3] = -1;
                 rowData[4] = allowNull == null ? true : allowNull[i];
+                rowData[5] = false;
+                rowData[6] = DBNull.Value;
                 table.Rows.Add(rowData);
             }
             return table;
@@ -181,7 +195,7 @@ namespace FastMember
             base.Dispose(disposing);
             if (disposing) Shutdown();
         }
-        private void Shutdown()
+        private protected virtual void Shutdown()
         {
             active = false;
             current = null;
@@ -212,9 +226,10 @@ namespace FastMember
             return (byte)this[i];
         }
 
-        public override long GetBytes(int i, long fieldOffset, byte[] buffer, int bufferoffset, int length)
+        public override long GetBytes(int i, long fieldOffset, byte[]? buffer, int bufferoffset, int length)
         {
             byte[] s = (byte[])this[i];
+            if (buffer == null) return s.Length;
             int available = s.Length - (int)fieldOffset;
             if (available <= 0) return 0;
 
@@ -228,9 +243,10 @@ namespace FastMember
             return (char)this[i];
         }
 
-        public override long GetChars(int i, long fieldoffset, char[] buffer, int bufferoffset, int length)
+        public override long GetChars(int i, long fieldoffset, char[]? buffer, int bufferoffset, int length)
         {
             string s = (string)this[i];
+            if (buffer == null) return s.Length;
             int available = s.Length - (int)fieldoffset;
             if (available <= 0) return 0;
 
@@ -264,6 +280,9 @@ namespace FastMember
             return (double)this[i];
         }
 
+        [return: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)]
+        [UnconditionalSuppressMessage("Trimming", "IL2063", Justification = "Columns are normally simple types, and nothing here uses their members")]
+        [UnconditionalSuppressMessage("Trimming", "IL2073", Justification = "Columns are normally simple types, and nothing here uses their members")]
         public override Type GetFieldType(int i)
         {
             return effectiveTypes == null ? typeof(object) : effectiveTypes[i];
@@ -324,7 +343,7 @@ namespace FastMember
             var accessor = this.accessor;
 
             int count = Math.Min(values.Length, members.Length);
-            for (int i = 0; i < count; i++) values[i] = accessor[current, members[i]] ?? DBNull.Value;
+            for (int i = 0; i < count; i++) values[i] = accessor[current!, members[i]] ?? DBNull.Value;
             return count;
         }
 
@@ -335,7 +354,7 @@ namespace FastMember
 
         public override object this[string name]
         {
-            get { return accessor[current, name] ?? DBNull.Value; }
+            get { return accessor[current!, name] ?? DBNull.Value; }
 
         }
         /// <summary>
@@ -343,7 +362,7 @@ namespace FastMember
         /// </summary>
         public override object this[int i]
         {
-            get { return accessor[current, memberNames[i]] ?? DBNull.Value; }
+            get { return accessor[current!, memberNames[i]] ?? DBNull.Value; }
         }
     }
 }

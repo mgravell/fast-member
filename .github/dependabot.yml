@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # deliberately old: these stand in for libraries compiled against 1.x (see FastMember.Tests/Compat)
+      - dependency-name: "FastMember*"
+      # shipped dependencies: moving these raises the floor for every consumer
+      - dependency-name: Microsoft.CSharp
+      - dependency-name: "System.Reflection.Emit*"
+    groups:
+      build-and-test:
+        patterns: [ "*" ]
+
+  # the workflows pin actions by SHA; this is what moves the pins
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

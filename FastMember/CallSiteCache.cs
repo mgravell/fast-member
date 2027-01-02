@@ -2,6 +2,8 @@
 using System.Runtime.CompilerServices;
 using System;
 using Microsoft.CSharp.RuntimeBinder;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace FastMember
 {
@@ -9,15 +11,29 @@ namespace FastMember
     {
         private static readonly Hashtable getters = new Hashtable(), setters = new Hashtable();
 
-        internal static object GetValue(string name, object target)
+        // The DLR is large, and is mostly kept by trimming if anything uses it, so without dynamic code only
+        // ExpandoObject (or anything else that is also a dictionary) is supported
+        private static IDictionary<string, object?> AsDictionary(object target) => target as IDictionary<string, object?>
+            ?? throw new PlatformNotSupportedException($"Dynamic objects of type '{target?.GetType()}' are not supported, because code can't be created at runtime on this platform.");
+
+        private const string Justification = "Dynamic objects provide their own members";
+
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Justification)]
+        internal static object? GetValue(string name, object target)
         {
-            CallSite<Func<CallSite, object, object>> callSite = (CallSite<Func<CallSite, object, object>>)getters[name];
+            if (!RuntimeFeature.IsDynamicCodeSupported)
+            {
+                return AsDictionary(target).TryGetValue(name, out var value) ? value
+                    : throw new RuntimeBinderException($"'{target.GetType()}' does not contain a definition for '{name}'");
+            }
+
+            var callSite = (CallSite<Func<CallSite, object, object?>>?)getters[name];
             if (callSite == null)
             {
-                CallSite<Func<CallSite, object, object>> newSite = CallSite<Func<CallSite, object, object>>.Create(Binder.GetMember(CSharpBinderFlags.None, name, typeof(CallSiteCache), new CSharpArgumentInfo[] { CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.None, null) }));
+                var newSite = CallSite<Func<CallSite, object, object?>>.Create(Binder.GetMember(CSharpBinderFlags.None, name, typeof(CallSiteCache), new CSharpArgumentInfo[] { CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.None, null) }));
                 lock (getters)
                 {
-                    callSite = (CallSite<Func<CallSite, object, object>>)getters[name];
+                    callSite = (CallSite<Func<CallSite, object, object?>>?)getters[name];
                     if (callSite == null)
                     {
                         getters[name] = callSite = newSite;
@@ -26,15 +42,22 @@ namespace FastMember
             }
             return callSite.Target(callSite, target);
         }
-        internal static void SetValue(string name, object target, object value)
+        [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = Justification)]
+        internal static void SetValue(string name, object target, object? value)
         {
-            CallSite<Func<CallSite, object, object, object>> callSite = (CallSite<Func<CallSite, object, object, object>>)setters[name];
+            if (!RuntimeFeature.IsDynamicCodeSupported)
+            {
+                AsDictionary(target)[name] = value;
+                return;
+            }
+
+            var callSite = (CallSite<Func<CallSite, object, object?, object?>>?)setters[name];
             if (callSite == null)
             {
-                CallSite<Func<CallSite, object, object, object>> newSite = CallSite<Func<CallSite, object, object, object>>.Create(Binder.SetMember(CSharpBinderFlags.None, name, typeof(CallSiteCache), new CSharpArgumentInfo[] { CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.None, null), CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null) }));
+                var newSite = CallSite<Func<CallSite, object, object?, object?>>.Create(Binder.SetMember(CSharpBinderFlags.None, name, typeof(CallSiteCache), new CSharpArgumentInfo[] { CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.None, null), CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null) }));
                 lock (setters)
                 {
-                    callSite = (CallSite<Func<CallSite, object, object, object>>)setters[name];
+                    callSite = (CallSite<Func<CallSite, object, object?, object?>>?)setters[name];
                     if (callSite == null)
                     {
                         setters[name] = callSite = newSite;

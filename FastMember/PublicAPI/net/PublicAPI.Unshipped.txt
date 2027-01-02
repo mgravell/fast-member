@@ -1,0 +1,2 @@
+#nullable enable
+static FastMember.ObjectReader.CreateAsync<T>(System.Collections.Generic.IAsyncEnumerable<T>! source, params string![]? members) -> FastMember.ObjectReader!

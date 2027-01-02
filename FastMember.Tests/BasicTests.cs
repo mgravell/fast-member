@@ -2,7 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace FastMemberTests
@@ -55,6 +57,54 @@ namespace FastMemberTests
             Assert.Equal("B", members[1].Name);
             Assert.Equal("C", members[2].Name);
             Assert.Equal("D", members[3].Name);
+        }
+
+        [Theory]
+        // Separate types prevent the member cache from hiding culture-dependent ordering.
+        [InlineData("en-US", typeof(CultureMembers<int>))]
+        [InlineData("sv-SE", typeof(CultureMembers<string>))]
+        public void GetMembersUsesCultureIndependentOrder(string cultureName, Type type)
+        {
+            var originalCulture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+                var members = TypeAccessor.Create(type).GetMembers();
+                Assert.Equal(new[] { "Älg", "Zebra" }, members.Select(x => x.Name).ToArray());
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = originalCulture;
+            }
+        }
+
+        public class CultureMembers<T>
+        {
+            public int Zebra;
+            public int Älg { get; set; }
+        }
+
+        [Fact]
+        public void IsIndexer()
+        {
+            var access = TypeAccessor.Create(typeof(RegularIndexers));
+            Assert.True(access.GetMembersSupported);
+            var members = access.GetMembers();
+            Assert.True(members[0].IsIndexer);
+            Assert.Equal("Item", members[0].Name);
+        }
+
+        [Fact]
+        public void IsIndexerViaCustomAttribute()
+        {
+            var access = TypeAccessor.Create(typeof(IndexerViaAttribute));
+            Assert.True(access.GetMembersSupported);
+            var members = access.GetMembers();
+            Assert.Equal(2, members.Count);
+            Assert.False(members[0].IsIndexer);
+            Assert.Equal("Item", members[0].Name);
+            Assert.True(members[1].IsIndexer);
+            Assert.Equal("MyIndexer", members[1].Name);
         }
 
         [Fact]
@@ -279,6 +329,17 @@ namespace FastMemberTests
             decimal? P { get; set; }
         }
 
+        public class RegularIndexers
+        {
+            public int this[int id] { get => 0; set {} }
+        }
+
+        public class IndexerViaAttribute
+        {
+            [IndexerName("MyIndexer")]
+            public int this[int id] { get => 0; set {} }
+            public string Item { get; set; }
+        }
 
         public class HasDefaultCtor { }
         public class HasNoDefaultCtor { public HasNoDefaultCtor(string s) { } }
@@ -302,6 +363,82 @@ namespace FastMemberTests
             Assert.IsType<HasDefaultCtor>(obj);
         }
 
+        [Theory]
+        [InlineData(typeof(GenericClass<int>))]
+        [InlineData(typeof(GenericClass<PrivateType>))]
+        [InlineData(typeof(GenericClass<List<PrivateType>>))]
+        [InlineData(typeof(GenericClass<PrivateType[]>))]
+        public void CreateNewWithGenericType(Type type)
+        {
+            var accessor = TypeAccessor.Create(type);
+            Assert.True(accessor.CreateNewSupported);
+            Assert.IsType(type, accessor.CreateNew());
+        }
+
+        [Theory]
+        [InlineData(typeof(GenericClass<int>))]
+        [InlineData(typeof(GenericClass<PrivateType>))]
+        [InlineData(typeof(GenericClass<List<PrivateType>>))]
+        [InlineData(typeof(GenericClass<PrivateType[]>))]
+        public void ReadPropertyOnGenericType(Type type)
+        {
+            var obj = Activator.CreateInstance(type);
+            type.GetProperty("Value").SetValue(obj, 42);
+            var accessor = TypeAccessor.Create(type);
+            Assert.Equal(42, accessor[obj, "Value"]);
+        }
+
+        [Theory]
+        [InlineData(typeof(GenericClass<int>))]
+        [InlineData(typeof(GenericClass<PrivateType>))]
+        [InlineData(typeof(GenericClass<List<PrivateType>>))]
+        [InlineData(typeof(GenericClass<PrivateType[]>))]
+        public void WritePropertyOnGenericType(Type type)
+        {
+            var obj = Activator.CreateInstance(type);
+            var accessor = TypeAccessor.Create(type);
+            accessor[obj, "Value"] = 42;
+            Assert.Equal(42, type.GetProperty("Value").GetValue(obj));
+        }
+
+        public class GenericClass<T>
+        {
+            public int Value { get; set; }
+        }
+
+        private class PrivateType { }
+
+
+        [Fact]
+        public void TestHasPrivateField()
+        {
+            var obj = new HasPrivateField(5);
+            var acc = TypeAccessor.Create(typeof(HasPrivateField), true);
+            Assert.Equal(5, acc[obj, "Foo"]);
+        }
+
+        public class HasPrivateField
+        {
+            public HasPrivateField(int foo)
+            {
+                Foo = foo;
+            }
+            private int Foo = 5;
+        }
+
+        public class HasInternalField
+        {
+            internal int Foo;
+        }
+
+        [Fact]
+        public void TestHasInternalField()
+        {
+            var obj = new HasInternalField { Foo = 5 };
+            var acc = TypeAccessor.Create(typeof(HasInternalField), true);
+            Assert.Equal(5, acc[obj, "Foo"]);
+        }
+
         public class HasGetterNoSetter
         {
             public int Foo { get { return 5; } }
@@ -323,6 +460,32 @@ namespace FastMemberTests
         {
             var obj = new HasGetterPrivateSetter(5);
             var acc = TypeAccessor.Create(typeof(HasGetterPrivateSetter));
+            Assert.Equal(5, acc[obj, "Foo"]);
+        }
+        public class HasInternalGetterSetter
+        {
+            internal int Foo { get; set; }
+        }
+        [Fact]
+        public void TestHasInternalGetterSetter()
+        {
+            var obj = new HasInternalGetterSetter{Foo = 5};
+            var acc = TypeAccessor.Create(typeof(HasInternalGetterSetter), true);
+            Assert.Equal(5, acc[obj, "Foo"]);
+        }
+        public class HasPrivateGetterSetter
+        {
+            public HasPrivateGetterSetter(int foo)
+            {
+                Foo = foo;
+            }
+            private int Foo { get; set; }
+        }
+        [Fact]
+        public void TestHasPrivateGetterSetter()
+        {
+            var obj = new HasPrivateGetterSetter(5);
+            var acc = TypeAccessor.Create(typeof(HasPrivateGetterSetter), true);
             Assert.Equal(5, acc[obj, "Foo"]);
         }
 
@@ -381,6 +544,57 @@ namespace FastMemberTests
             {
                 acc0[obj, "Theta"] = 8;
             });
+        }
+
+        [Theory]
+        [InlineData(false, nameof(MixedAccess.Foo), true, false, true)]
+        [InlineData(true, nameof(MixedAccess.Foo), true, true, true)]
+        [InlineData(false, nameof(MixedAccess.Bar), false, true, true)]
+        [InlineData(true, nameof(MixedAccess.Bar), true, true, true)]
+        [InlineData(false, nameof(MixedAccess.Beta), true, false, false)]
+        [InlineData(true, nameof(MixedAccess.Beta), true, true, false)]
+        [InlineData(false, nameof(MixedAccess.Theta), true, false, false)]
+        [InlineData(true, nameof(MixedAccess.Theta), true, false, false)]
+        public void TestPropertyAccess(bool allowNonPublicAccessors, string name,
+            bool canRead, bool canWrite, bool hasSetter)
+        {
+            var obj = new MixedAccess();
+            var accessor = TypeAccessor.Create(typeof(MixedAccess), allowNonPublicAccessors);
+            var member = accessor.GetMembers().Single(x => x.Name == name);
+            Assert.True(member.CanRead);
+            Assert.Equal(hasSetter, member.CanWrite);
+
+            if (canRead)
+                Assert.Equal(name == nameof(MixedAccess.Theta) ? 5 : 2, accessor[obj, name]);
+            else
+                Assert.Throws<ArgumentOutOfRangeException>(() => { _ = accessor[obj, name]; });
+
+            if (canWrite)
+            {
+                accessor[obj, name] = 3;
+                Assert.Equal(3, TypeAccessor.Create(typeof(MixedAccess), true)[obj, name]);
+            }
+            else
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(() => { accessor[obj, name] = 3; });
+            }
+        }
+
+        [Theory]
+        [InlineData(nameof(MixedAccess.Foo), true, false)]
+        [InlineData(nameof(MixedAccess.Bar), false, true)]
+        [InlineData(nameof(MixedAccess.Beta), true, false)]
+        [InlineData(nameof(MixedAccess.Theta), true, false)]
+        [InlineData(nameof(MixedAccess.Alpha), false, false)]
+        public void TestPublicPropertyAccessorMetadata(string name, bool hasPublicGetter, bool hasPublicSetter)
+        {
+            foreach (var allowNonPublicAccessors in new[] { false, true })
+            {
+                var accessor = TypeAccessor.Create(typeof(MixedAccess), allowNonPublicAccessors);
+                var member = accessor.GetMembers().Single(x => x.Name == name);
+                Assert.Equal(hasPublicGetter, member.HasPublicGetter);
+                Assert.Equal(hasPublicSetter, member.HasPublicSetter);
+            }
         }
 
         public class ObjectReaderType {

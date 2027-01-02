@@ -1,0 +1,32 @@
+<Project>
+  <PropertyGroup>
+    <Authors>Marc Gravell</Authors>
+    <Copyright>Copyright © Marc Gravell 2012 onwards</Copyright>
+    <PackageProjectUrl>https://fastmember.marcgravell.com</PackageProjectUrl>
+    <PackageReleaseNotes>https://github.com/mgravell/fast-member/releases</PackageReleaseNotes>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageTags>Reflection;Dynamic;Member;Access</PackageTags>
+    <PackageReadmeFile>Readme.md</PackageReadmeFile>
+    <PackageIcon>FastMember.png</PackageIcon>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/mgravell/fast-member</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <!-- opted into by the projects that ship -->
+    <IsPackable>false</IsPackable>
+
+    <LangVersion>latest</LangVersion>
+    <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)FastMember.snk</AssemblyOriginatorKeyFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- a newly published advisory should be visible, but should not break an unrelated build -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <DebugType>embedded</DebugType>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <!-- generated files (assembly info, version) are not in git, so embed them for source link -->
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" PrivateAssets="all" />
+    <PackageReference Include="Nerdbank.GitVersioning" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

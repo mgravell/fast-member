@@ -1,29 +1,22 @@
-﻿<Project Sdk="Microsoft.NET.Sdk" ToolsVersion="15.0">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>netcoreapp2.0;netcoreapp2.1;net461</TargetFrameworks>
-    <DefineConstants>$(DefineConstants);COREFX</DefineConstants>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <AssemblyName>FastMember.Tests</AssemblyName>
-    <OutputType>Library</OutputType>
-    <ApplicationIcon />
-    <StartupObject />
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <!-- only Windows can run the .NET Framework tests -->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net48;$(TargetFrameworks)</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- separate projects, referenced below -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Compat/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="**\*.resx" />
-    <EmbeddedResource Include="compiler\resources\**\*" />
+    <ProjectReference Include="../FastMember.Shim/FastMember.csproj" />
+    <ProjectReference Include="Compat/Compat.Signed/Compat.Signed.csproj" />
+    <ProjectReference Include="Compat/Compat.Unsigned/Compat.Unsigned.csproj" />
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="xunit.v3" />
   </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\FastMember\FastMember.csproj" />
-    <Service Include="{82a7f48d-3b50-4b1e-b82e-3ada8210c358}" />
-    <PackageReference Include="BenchmarkDotNet" Version="0.10.14" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="15.7.2" />
-    <PackageReference Include="xunit" Version="2.4.1" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.1" />
-    <DotNetCliToolReference Include="dotnet-xunit" Version="2.3.1" />
-    <PackageReference Include="System.Data.Common" Version="4.3.0" />
-    <PackageReference Include="System.Security.Permissions" Version="4.5.0" />
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
-  <PropertyGroup Label="Configuration">
-    <NoWarn>1701;1702;1705;1591</NoWarn>
-  </PropertyGroup>
 </Project>

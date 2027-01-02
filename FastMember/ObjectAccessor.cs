@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Dynamic;
 
 
@@ -12,7 +13,7 @@ namespace FastMember
         /// <summary>
         /// Get or Set the value of a named member for the underlying object
         /// </summary>
-        public abstract object this[string name] { get; set; }
+        public abstract object? this[string name] { get; set; }
         /// <summary>
         /// The object represented by this instance
         /// </summary>
@@ -20,7 +21,7 @@ namespace FastMember
         /// <summary>
         /// Use the target types definition of equality
         /// </summary>
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
             return Target.Equals(obj);
         }
@@ -34,7 +35,7 @@ namespace FastMember
         /// <summary>
         /// Use the target's definition of a string representation
         /// </summary>
-        public override string ToString()
+        public override string? ToString()
         {
             return Target.ToString();
         }
@@ -42,6 +43,7 @@ namespace FastMember
         /// <summary>
         /// Wraps an individual object, allowing by-name access to that instance
         /// </summary>
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
         public static ObjectAccessor Create(object target)
         {
             return Create(target, false);
@@ -49,6 +51,7 @@ namespace FastMember
         /// <summary>
         /// Wraps an individual object, allowing by-name access to that instance
         /// </summary>
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
         public static ObjectAccessor Create(object target, bool allowNonPublicAccessors)
         {
             return Create(target, allowNonPublicAccessors, false);
@@ -58,15 +61,16 @@ namespace FastMember
         /// Wraps an individual object, allowing by-name access to that instance.
         /// </summary>
         /// <param name="target">The instance to access.</param>
-        /// <param name="allowNonPublicAccessors">Whether to allow non-public accessors.</param>
+        /// <param name="allowNonPublicAccessors">Whether to include non-public fields and properties, and the non-public accessors of public properties</param>
         /// <param name="ignoreCase">Whether to fall back from an exact match to an ordinal case-insensitive match.</param>
         /// <exception cref="NotSupportedException">Case-insensitive lookup was requested for a dynamic object other than <see cref="ExpandoObject"/>.</exception>
         /// <remarks>An ambiguous fallback lookup throws <see cref="System.Reflection.AmbiguousMatchException"/> when reading or writing.</remarks>
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
         public static ObjectAccessor Create(object target, bool allowNonPublicAccessors, bool ignoreCase)
         {
             if (target == null) throw new ArgumentNullException("target");
-            IDynamicMetaObjectProvider dlr = target as IDynamicMetaObjectProvider;
-            if (!ignoreCase && dlr != null) return new DynamicWrapper(dlr);
+            IDynamicMetaObjectProvider? dlr = target as IDynamicMetaObjectProvider;
+            if (!ignoreCase && dlr != null) return new DynamicWrapper(dlr); // use the DLR
             return new TypeAccessorWrapper(target, TypeAccessor.Create(target.GetType(), allowNonPublicAccessors, ignoreCase));
         }
         sealed class TypeAccessorWrapper : ObjectAccessor
@@ -78,7 +82,7 @@ namespace FastMember
                 this.target = target;
                 this.accessor = accessor;
             }
-            public override object this[string name]
+            public override object? this[string name]
             {
                 get { return accessor[target, name]; }
                 set { accessor[target, name] = value; }
@@ -99,7 +103,7 @@ namespace FastMember
             {
                 this.target = target;
             }
-            public override object this[string name]
+            public override object? this[string name]
             {
                 get { return CallSiteCache.GetValue(name, target); }
                 set { CallSiteCache.SetValue(name, target, value); }
