@@ -15,6 +15,8 @@ ObjectReader.Create(customers); // and CreateAsync
 new ObjectReader(typeof(Customer), customers);
 ```
 
+Instead of using `typeof` directly, you can also use a local variable or `readonly` field that is initialized with it.
+
 If the type is only known at runtime, or is used from another project, ask for it where it is defined:
 
 ```csharp
