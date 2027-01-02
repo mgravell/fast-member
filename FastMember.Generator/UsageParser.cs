@@ -14,6 +14,8 @@ namespace FastMember.Generator
         // this runs for everything on every keystroke, so needs to be cheap
         public static bool IsPossibleUsage(SyntaxNode node) => node switch
         {
+            InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name: GenericNameSyntax name } } => IsCreate(name), // might not have arguments
+            InvocationExpressionSyntax { Expression: GenericNameSyntax name } => IsCreate(name),
             InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name: var name }, ArgumentList.Arguments.Count: > 0 } => IsCreate(name),
             InvocationExpressionSyntax { Expression: SimpleNameSyntax name, ArgumentList.Arguments.Count: > 0 } => IsCreate(name), // using static
             ObjectCreationExpressionSyntax { Type: var type } => type is SimpleNameSyntax { Identifier.ValueText: "ObjectReader" } or QualifiedNameSyntax { Right.Identifier.ValueText: "ObjectReader" },
@@ -39,11 +41,12 @@ namespace FastMember.Generator
                 BaseObjectCreationExpressionSyntax { ArgumentList: { } list } => list.Arguments,
                 _ => default,
             };
-            if (args.Count == 0) return null;
-
             ITypeSymbol? type = null;
             switch (owner.Name)
             {
+                case "TypeAccessor" when method.TypeArguments.Length == 1:
+                    type = method.TypeArguments[0];
+                    break;
                 case "TypeAccessor" when !AllowsNonPublic():
                     type = GetTypeOf("type");
                     break;

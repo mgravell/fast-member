@@ -14,6 +14,7 @@ class Outer
         _ = TypeAccessor.Create(typeof(Private)); // could be partial
         _ = ObjectAccessor.Create(known);
         _ = ObjectReader.Create(new List<Private>());
+        _ = TypeAccessor.Create<Private>();
 
         _ = TypeAccessor.Create(typeof(PrivateGeneric<int>)); // partial doesn't help
         _ = TypeAccessor.Create(typeof(Version)); // from elsewhere

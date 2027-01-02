@@ -9,6 +9,7 @@ You need the .NET 8 SDK or later to compile, but the result can target any frame
 Types are detected if they are defined in the same project, and used directly in one of these ways:
 
 ```csharp
+TypeAccessor.Create<Customer>();
 TypeAccessor.Create(typeof(Customer));
 ObjectAccessor.Create(customer);
 ObjectReader.Create(customers); // and CreateAsync
@@ -52,7 +53,7 @@ These are created at runtime:
 
 Generated accessors work with native AOT, including with `ObjectReader`. Types without one throw `PlatformNotSupportedException`, so use `[GenerateAccessor]` if there is any doubt.
 
-`TypeAccessor.Create(typeof(Customer))` and `ObjectReader` give no trimming warnings. These do, because the compiler can't tell which members they need:
+`TypeAccessor.Create<Customer>()`, `TypeAccessor.Create(typeof(Customer))` and `ObjectReader` give no trimming warnings. These do, because the compiler can't tell which members they need:
 
 - `ObjectAccessor.Create`, as it uses the actual type of the object; this is safe if that type has a generated accessor
 - non-public access

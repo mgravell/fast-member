@@ -51,6 +51,20 @@ namespace FastMember
         /// <summary>
         /// Provides a type-specific accessor, allowing by-name access for all objects of that type
         /// </summary>
+        /// <typeparam name="T">The type to access</typeparam>
+        /// <remarks>This is the same accessor as from <see cref="Create(Type)"/>, but is faster to find when it already exists</remarks>
+        public static TypeAccessor Create<[DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] T>()
+            => Cache<T>.Instance ?? (Cache<T>.Instance = CreateCore(typeof(T), false, false));
+
+        // not a static initializer, because then any exception would be wrapped, and permanent
+        private static class Cache<T>
+        {
+            public static TypeAccessor? Instance;
+        }
+
+        /// <summary>
+        /// Provides a type-specific accessor, allowing by-name access for all objects of that type
+        /// </summary>
         /// <param name="type">The type to access</param>
         /// <param name="allowNonPublicAccessors">Whether to include non-public fields and properties, and the non-public accessors of public properties</param>
         /// <remarks>The accessor is cached internally; a pre-existing accessor may be returned</remarks>
