@@ -147,6 +147,22 @@ namespace FastMember.Generator.Tests
             Assert.Same(TypeAccessor.Create(typeof(Awkward)), TypeAccessor.Create(typeof(Awkward), false));
         }
 
+        [Fact]
+        public void CanIgnoreCase()
+        {
+            var accessor = TypeAccessor.Create(typeof(Derived), false, ignoreCase: true);
+            var obj = new Derived();
+            accessor[obj, "EXTRA"] = 42;
+            Assert.Equal(42, obj.Extra);
+            Assert.Equal("derived", accessor[obj, "hidden"]);
+            Assert.Throws<ArgumentOutOfRangeException>(() => accessor[obj, "missing"]);
+            Assert.Throws<ArgumentNullException>(() => accessor[obj, null]);
+
+            accessor = TypeAccessor.Create(typeof(Awkward), false, ignoreCase: true); // has both "name" and "Name"
+            Assert.Equal("lower", accessor[new Awkward(), "name"]);
+            Assert.Throws<System.Reflection.AmbiguousMatchException>(() => accessor[new Awkward(), "NAME"]);
+        }
+
         private class NotRequested { public int Value { get; set; } = 1; }
         internal class FromTypeOf { public int Value { get; set; } = 1; }
         internal class FromReader { public int Value { get; set; } = 1; }

@@ -39,7 +39,8 @@ Console.WriteLine(wrapped["Name"]);
 
 ## Names and values
 
-- Names are case-sensitive. An unknown name throws `ArgumentOutOfRangeException`.
+- Names are case-sensitive by default. Use `TypeAccessor.Create(type, false, ignoreCase: true)` to also find names that differ only by case; an exact match always wins. If there are several matches but none is exact, you get `AmbiguousMatchException`.
+- An unknown name throws `ArgumentOutOfRangeException`.
 - Values are not converted. Assigning an `int` to a `decimal` property throws `InvalidCastException`, for example.
 
 ## Listing the members

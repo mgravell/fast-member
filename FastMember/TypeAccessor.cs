@@ -18,6 +18,8 @@ namespace FastMember
     {
         // hash-table has better read-without-locking semantics than dictionary
         private static readonly Hashtable publicAccessorsOnly = new Hashtable(), nonPublicAccessors = new Hashtable();
+        private static readonly Hashtable publicIgnoreCaseAccessors = new Hashtable(), nonPublicIgnoreCaseAccessors = new Hashtable();
+        private static readonly object accessorLock = new object();
 
         /// <summary>
         /// Does this type support new instances via a parameterless constructor?
@@ -43,7 +45,7 @@ namespace FastMember
         /// <remarks>The accessor is cached internally; a pre-existing accessor may be returned</remarks>
         public static TypeAccessor Create([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type)
         {
-            return CreateCore(type, false);
+            return CreateCore(type, false, false);
         }
 
         /// <summary>
@@ -55,29 +57,120 @@ namespace FastMember
         [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
         public static TypeAccessor Create([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
         {
-            return CreateCore(type, allowNonPublicAccessors);
+            return CreateCore(type, allowNonPublicAccessors, false);
         }
 
-        private static TypeAccessor CreateCore([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
+        /// <summary>
+        /// Creates or retrieves an accessor for the specified type.
+        /// </summary>
+        /// <param name="type">The type to access.</param>
+        /// <param name="allowNonPublicAccessors">Whether to include non-public fields and properties, and the non-public accessors of public properties</param>
+        /// <param name="ignoreCase">Whether to fall back from an exact match to an ordinal case-insensitive match.</param>
+        /// <exception cref="NotSupportedException">Case-insensitive lookup was requested for a dynamic type other than <see cref="ExpandoObject"/>.</exception>
+        /// <remarks>An ambiguous fallback lookup throws <see cref="AmbiguousMatchException"/> when reading or writing.</remarks>
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
+        public static TypeAccessor Create([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors, bool ignoreCase)
+        {
+            return CreateCore(type, allowNonPublicAccessors, ignoreCase);
+        }
+
+        private static TypeAccessor CreateCore([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors, bool ignoreCase)
         {
             if (type == null) throw new ArgumentNullException("type");
             var lookup = allowNonPublicAccessors ? nonPublicAccessors : publicAccessorsOnly;
+            if (ignoreCase)
+                lookup = allowNonPublicAccessors ? nonPublicIgnoreCaseAccessors : publicIgnoreCaseAccessors;
             TypeAccessor? obj = (TypeAccessor?)lookup[type];
             if (obj != null) return obj;
 
-            lock (lookup)
+            lock (accessorLock)
             {
                 // double-check
                 obj = (TypeAccessor?)lookup[type];
                 if (obj != null) return obj;
 
                 // generated accessors only have the public members
-                obj = (allowNonPublicAccessors ? null : GeneratedTypeAccessor.TryCreate(type)) ?? CreateNew(type, allowNonPublicAccessors);
+                obj = ignoreCase ? CreateIgnoreCase(type, allowNonPublicAccessors) : (allowNonPublicAccessors ? null : GeneratedTypeAccessor.TryCreate(type)) ?? CreateNew(type, allowNonPublicAccessors);
 
                 lookup[type] = obj;
                 return obj;
             }
         }
+
+        // this only changes how names are found, so it wraps the usual accessor, whether that is generated or not
+        private static TypeAccessor CreateIgnoreCase([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, bool allowNonPublicAccessors)
+        {
+            if (type == typeof(ExpandoObject)) return ExpandoIgnoreCaseAccessor.Singleton;
+            if (typeof(IDynamicMetaObjectProvider).IsAssignableFrom(type))
+                throw new NotSupportedException("Case-insensitive lookup of dynamic members is supported only for ExpandoObject.");
+            return new IgnoreCaseAccessor(CreateCore(type, allowNonPublicAccessors, false));
+        }
+
+        sealed class IgnoreCaseAccessor : TypeAccessor
+        {
+            private readonly TypeAccessor accessor;
+            private readonly HashSet<string> exactNames;
+            // null if ambiguous
+            private readonly Dictionary<string, string?> fallbackNames =
+                new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+
+            public IgnoreCaseAccessor(TypeAccessor accessor)
+            {
+                this.accessor = accessor;
+                // a name can be repeated, if a derived type hides a member
+                exactNames = new HashSet<string>(accessor.GetMembers().Where(x => !x.IsIndexer).Select(x => x.Name));
+                foreach (var name in exactNames)
+                    fallbackNames[name] = fallbackNames.ContainsKey(name) ? null : name;
+            }
+
+            public override bool CreateNewSupported => accessor.CreateNewSupported;
+            public override object CreateNew() => accessor.CreateNew();
+            public override bool GetMembersSupported => accessor.GetMembersSupported;
+            public override MemberSet GetMembers() => accessor.GetMembers();
+
+            public override object? this[object target, string name]
+            {
+                get { return accessor[target, ResolveName(name)]; }
+                set { accessor[target, ResolveName(name)] = value; }
+            }
+
+            private string ResolveName(string name)
+            {
+                if (name == null || exactNames.Contains(name) || !fallbackNames.TryGetValue(name, out var match))
+                    return name!; // including if missing, so that the usual exception is thrown
+                return match ?? throw AmbiguousName(name);
+            }
+        }
+
+        sealed class ExpandoIgnoreCaseAccessor : TypeAccessor
+        {
+            public static readonly ExpandoIgnoreCaseAccessor Singleton = new ExpandoIgnoreCaseAccessor();
+
+            public override object? this[object target, string name]
+            {
+                get { return CallSiteCache.GetValue(ResolveName(target, name), target); }
+                set { CallSiteCache.SetValue(ResolveName(target, name), target, value); }
+            }
+
+            private static string ResolveName(object target, string name)
+            {
+                var members = (IDictionary<string, object?>)(ExpandoObject)target;
+                if (members.ContainsKey(name)) return name;
+
+                string? match = null;
+                foreach (var candidate in members.Keys)
+                {
+                    if (!StringComparer.OrdinalIgnoreCase.Equals(candidate, name)) continue;
+                    if (match != null) throw AmbiguousName(name);
+                    match = candidate;
+                }
+                return match ?? name;
+            }
+        }
+
+        private static AmbiguousMatchException AmbiguousName(string name)
+            => new AmbiguousMatchException($"Multiple members match '{name}' when ignoring case.");
+
         sealed class DynamicAccessor : TypeAccessor
         {
             public static readonly DynamicAccessor Singleton = new DynamicAccessor();

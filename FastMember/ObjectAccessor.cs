@@ -54,10 +54,24 @@ namespace FastMember
         [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
         public static ObjectAccessor Create(object target, bool allowNonPublicAccessors)
         {
+            return Create(target, allowNonPublicAccessors, false);
+        }
+
+        /// <summary>
+        /// Wraps an individual object, allowing by-name access to that instance.
+        /// </summary>
+        /// <param name="target">The instance to access.</param>
+        /// <param name="allowNonPublicAccessors">Whether to include non-public fields and properties, and the non-public accessors of public properties</param>
+        /// <param name="ignoreCase">Whether to fall back from an exact match to an ordinal case-insensitive match.</param>
+        /// <exception cref="NotSupportedException">Case-insensitive lookup was requested for a dynamic object other than <see cref="ExpandoObject"/>.</exception>
+        /// <remarks>An ambiguous fallback lookup throws <see cref="System.Reflection.AmbiguousMatchException"/> when reading or writing.</remarks>
+        [RequiresUnreferencedCode(TypeHelpers.TrimmingMessage)]
+        public static ObjectAccessor Create(object target, bool allowNonPublicAccessors, bool ignoreCase)
+        {
             if (target == null) throw new ArgumentNullException("target");
             IDynamicMetaObjectProvider? dlr = target as IDynamicMetaObjectProvider;
-            if (dlr != null) return new DynamicWrapper(dlr); // use the DLR
-            return new TypeAccessorWrapper(target, TypeAccessor.Create(target.GetType(), allowNonPublicAccessors));
+            if (!ignoreCase && dlr != null) return new DynamicWrapper(dlr); // use the DLR
+            return new TypeAccessorWrapper(target, TypeAccessor.Create(target.GetType(), allowNonPublicAccessors, ignoreCase));
         }
         sealed class TypeAccessorWrapper : ObjectAccessor
         {

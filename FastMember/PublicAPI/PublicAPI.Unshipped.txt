@@ -19,3 +19,5 @@ FastMember.GeneratedTypeAccessor.GeneratedTypeAccessor(System.Type! type) -> voi
 FastMember.GeneratedTypeAccessor.NotFound(string! name) -> System.Exception!
 override sealed FastMember.GeneratedTypeAccessor.GetMembers() -> FastMember.MemberSet!
 override sealed FastMember.GeneratedTypeAccessor.GetMembersSupported.get -> bool
+static FastMember.ObjectAccessor.Create(object! target, bool allowNonPublicAccessors, bool ignoreCase) -> FastMember.ObjectAccessor!
+static FastMember.TypeAccessor.Create(System.Type! type, bool allowNonPublicAccessors, bool ignoreCase) -> FastMember.TypeAccessor!
