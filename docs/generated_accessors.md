@@ -27,7 +27,15 @@ public class Customer { /* ... */ }
 [assembly: GenerateAccessor(typeof(Page<Customer>))]
 ```
 
-If you ask for one that can't be generated, warning `FM0001` tells you why.
+## Warnings
+
+| | When | |
+|---|---|---|
+| `FM0001` | warning | You asked for an accessor with `[GenerateAccessor]`, but it can't be generated; the message says why |
+| `FM0002` | suggestion | A type would have a generated accessor if it was `partial` |
+| `FM0003` | warning | In a project that uses native AOT, a type has no generated accessor, so will fail when it is used |
+
+If making a type `partial` would help, there is a code fix to do that, which includes any types that contain it.
 
 ## Which types are not
 

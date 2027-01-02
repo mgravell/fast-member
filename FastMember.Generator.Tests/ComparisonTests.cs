@@ -23,7 +23,7 @@ namespace FastMember.Generator.Tests
             yield return (typeof(Abstract), () => null);
             yield return (typeof(NoDefaultConstructor), () => new NoDefaultConstructor(1));
             yield return (typeof(PrivateConstructor), () => Activator.CreateInstance(typeof(PrivateConstructor), true));
-            yield return New<Internal>();
+            yield return New<Types.Internal>();
             yield return (typeof(ThrowingConstructor), () => null);
             yield return New<Generic<int>>();
             yield return New<Generic<string>>();
