@@ -42,8 +42,11 @@ namespace FastMember.Generator
                 bool isAot = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue("build_property.EnableAotAnalyzer", out var value)
                     && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 
+                bool isAutomatic = AccessorGenerator.IsAutomatic(context.Options.AnalyzerConfigOptionsProvider);
+
                 context.RegisterSyntaxNodeAction(context => AnalyzeAttribute(context, attribute), SyntaxKind.Attribute);
-                context.RegisterSyntaxNodeAction(context => AnalyzeUsage(context, isAot),
+                // without either of these, it is fine for everything to be created at runtime
+                if (isAot || isAutomatic) context.RegisterSyntaxNodeAction(context => AnalyzeUsage(context, attribute, isAot, isAutomatic),
                     SyntaxKind.InvocationExpression, SyntaxKind.ObjectCreationExpression, SyntaxKind.ImplicitObjectCreationExpression);
             });
         }
@@ -61,11 +64,15 @@ namespace FastMember.Generator
             Report(context, CannotGenerate, type, reason);
         }
 
-        private static void AnalyzeUsage(SyntaxNodeAnalysisContext context, bool isAot)
+        private static void AnalyzeUsage(SyntaxNodeAnalysisContext context, INamedTypeSymbol attributeType, bool isAot, bool isAutomatic)
         {
             if (!UsageParser.IsPossibleUsage(context.Node)) return;
             if (UsageParser.GetAccessedType(context.Node, context.SemanticModel, out bool isBaseType, context.CancellationToken) is not { } type) return;
-            if (AccessorParser.TryParse(type, context.Compilation, out var reason, context.CancellationToken) is not null) return;
+            if (AccessorParser.TryParse(type, context.Compilation, out var reason, context.CancellationToken) is not null)
+            {
+                if (isAutomatic || IsRequested(type, context.Compilation, attributeType)) return;
+                reason = "FastMemberGenerateAccessors is false for this project, and the type does not have [GenerateAccessor]";
+            }
 
             if (isAot)
             {
@@ -80,6 +87,11 @@ namespace FastMember.Generator
                 Report(context, CouldBePartial, type, null);
             }
         }
+
+        private static bool IsRequested(ITypeSymbol type, Compilation compilation, INamedTypeSymbol attributeType)
+            => type.GetAttributes().Any(x => SymbolEqualityComparer.Default.Equals(x.AttributeClass, attributeType))
+            || compilation.Assembly.GetAttributes().Any(x => SymbolEqualityComparer.Default.Equals(x.AttributeClass, attributeType)
+                && x.ConstructorArguments.Length == 1 && SymbolEqualityComparer.Default.Equals(x.ConstructorArguments[0].Value as ITypeSymbol, type));
 
         // another project can have generated an accessor for its own type
         private static bool HasAccessorElsewhere(ITypeSymbol type)

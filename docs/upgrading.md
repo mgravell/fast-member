@@ -31,7 +31,7 @@ The assembly version will stay at 2.0.0.0 for every 2.x release, so later update
 
 ## Generated accessors
 
-Accessors are now [generated when you compile](generated_accessors.md) where possible. You don't need to change anything.
+Accessors are now [generated when you compile](generated_accessors.md) where possible. You don't need to change anything, but you can [turn it off](generated_accessors.md#turning-it-off).
 
 ## Nullable reference types
 
