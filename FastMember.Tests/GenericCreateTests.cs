@@ -20,17 +20,16 @@ namespace FastMemberTests
         [Fact]
         public void IsTheSameAccessor()
         {
-            Same<Model>();
-            Same<Derived>();
-            Same<Struct>();
-            Same<ExpandoObject>();
+            Same(TypeAccessor.Create<Model>(), TypeAccessor.Create(typeof(Model)), TypeAccessor.Create<Model>());
+            Same(TypeAccessor.Create<Derived>(), TypeAccessor.Create(typeof(Derived)), TypeAccessor.Create<Derived>());
+            Same(TypeAccessor.Create<Struct>(), TypeAccessor.Create(typeof(Struct)), TypeAccessor.Create<Struct>());
+            Same(TypeAccessor.Create<ExpandoObject>(), TypeAccessor.Create(typeof(ExpandoObject)), TypeAccessor.Create<ExpandoObject>());
             Assert.NotSame(TypeAccessor.Create<Model>(), TypeAccessor.Create<Derived>());
 
-            static void Same<T>()
+            static void Same(TypeAccessor first, TypeAccessor fromType, TypeAccessor second)
             {
-                var accessor = TypeAccessor.Create<T>();
-                Assert.Same(accessor, TypeAccessor.Create(typeof(T)));
-                Assert.Same(accessor, TypeAccessor.Create<T>());
+                Assert.Same(first, fromType);
+                Assert.Same(first, second);
             }
         }
 
