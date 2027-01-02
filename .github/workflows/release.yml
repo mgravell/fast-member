@@ -1,4 +1,4 @@
-# Publishes FastMember and FastMember.Signed to nuget.org when a GitHub Release is published.
+# Publishes FastMember to nuget.org when a GitHub Release is published.
 #
 # Auth is NuGet Trusted Publishing (OIDC), so no API key is stored. It relies on:
 #   - a trusted publishing policy on nuget.org: owner mgravell, repository fast-member,
@@ -71,12 +71,9 @@ jobs:
       id: login
       with:
         user: ${{ secrets.NUGET_USER }}
-    # FastMember depends on FastMember.Signed, so that goes first
     - name: Push to nuget.org
       if: github.event_name == 'release'
       env:
         NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
       run: |
-        for p in nupkgs/FastMember.Signed.*.nupkg nupkgs/FastMember.[0-9]*.nupkg; do
-          dotnet nuget push "$p" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
-        done
+        dotnet nuget push "nupkgs/FastMember.*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

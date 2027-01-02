@@ -1,15 +1,10 @@
 <Solution>
-  <Project Path="FastMember/FastMember.Signed.csproj" />
-  <Project Path="FastMember.Shim/FastMember.csproj" />
+  <Project Path="FastMember/FastMember.csproj" />
   <Project Path="FastMember.Generator/FastMember.Generator.csproj" />
   <Project Path="FastMember.CodeFixes/FastMember.CodeFixes.csproj" />
   <Project Path="FastMember.Tests/FastMember.Tests.csproj" />
   <Project Path="FastMember.Generator.Tests/FastMember.Generator.Tests.csproj" />
   <Project Path="FastMember.Benchmarks/FastMember.Benchmarks.csproj" />
-  <Folder Name="/Compat/">
-    <Project Path="FastMember.Tests/Compat/Compat.Signed/Compat.Signed.csproj" />
-    <Project Path="FastMember.Tests/Compat/Compat.Unsigned/Compat.Unsigned.csproj" />
-  </Folder>
   <Folder Name="/docs/">
     <File Path="docs/index.md" />
     <File Path="docs/getting_started.md" />

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Ships inside the FastMember.Signed package. This is separate from FastMember.Generator because the
+  <!-- Ships inside the FastMember package. This is separate from FastMember.Generator because the
        command-line compiler doesn't have the workspaces library, so can't load anything that needs it. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
