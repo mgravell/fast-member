@@ -34,6 +34,16 @@ namespace FastMember.Generated
                 }
             }
         }
+
+        protected override bool CanAccess(string name, bool isWrite)
+        {
+            switch (name)
+            {
+                case "Id":
+                    return true;
+                default: return false;
+            }
+        }
     }
 }
 
@@ -71,6 +81,16 @@ namespace FastMember.Generated
                     case "Id": ((global::Local)target).Id = (int)value; break;
                     default: throw NotFound(name);
                 }
+            }
+        }
+
+        protected override bool CanAccess(string name, bool isWrite)
+        {
+            switch (name)
+            {
+                case "Id":
+                    return true;
+                default: return false;
             }
         }
     }
