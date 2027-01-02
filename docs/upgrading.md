@@ -33,6 +33,15 @@ The assembly version will stay at 2.0.0.0 for every 2.x release, so later update
 
 Accessors are now [generated when you compile](generated_accessors.md) where possible. You don't need to change anything.
 
+## Nullable reference types
+
+The library now has nullable annotations. If your project uses them, expect new warnings where you use a value without checking it, because any member might be null:
+
+```csharp
+string name = (string)accessor[obj, "Name"]; // warning
+string? name = (string?)accessor[obj, "Name"];
+```
+
 ## Target frameworks
 
 The packages target .NET Framework 4.6.1, .NET Standard 2.0, .NET 8 and .NET 10. The .NET Core 2.0 build has gone, and older versions of .NET Core and .NET now use the .NET Standard 2.0 build.

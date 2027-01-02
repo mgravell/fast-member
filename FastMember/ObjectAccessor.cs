@@ -13,7 +13,7 @@ namespace FastMember
         /// <summary>
         /// Get or Set the value of a named member for the underlying object
         /// </summary>
-        public abstract object this[string name] { get; set; }
+        public abstract object? this[string name] { get; set; }
         /// <summary>
         /// The object represented by this instance
         /// </summary>
@@ -21,7 +21,7 @@ namespace FastMember
         /// <summary>
         /// Use the target types definition of equality
         /// </summary>
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
             return Target.Equals(obj);
         }
@@ -35,7 +35,7 @@ namespace FastMember
         /// <summary>
         /// Use the target's definition of a string representation
         /// </summary>
-        public override string ToString()
+        public override string? ToString()
         {
             return Target.ToString();
         }
@@ -55,7 +55,7 @@ namespace FastMember
         public static ObjectAccessor Create(object target, bool allowNonPublicAccessors)
         {
             if (target == null) throw new ArgumentNullException("target");
-            IDynamicMetaObjectProvider dlr = target as IDynamicMetaObjectProvider;
+            IDynamicMetaObjectProvider? dlr = target as IDynamicMetaObjectProvider;
             if (dlr != null) return new DynamicWrapper(dlr); // use the DLR
             return new TypeAccessorWrapper(target, TypeAccessor.Create(target.GetType(), allowNonPublicAccessors));
         }
@@ -68,7 +68,7 @@ namespace FastMember
                 this.target = target;
                 this.accessor = accessor;
             }
-            public override object this[string name]
+            public override object? this[string name]
             {
                 get { return accessor[target, name]; }
                 set { accessor[target, name] = value; }
@@ -89,7 +89,7 @@ namespace FastMember
             {
                 this.target = target;
             }
-            public override object this[string name]
+            public override object? this[string name]
             {
                 get { return CallSiteCache.GetValue(name, target); }
                 set { CallSiteCache.SetValue(name, target, value); }

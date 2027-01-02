@@ -46,7 +46,7 @@ namespace System.Diagnostics.CodeAnalysis
         public UnconditionalSuppressMessageAttribute(string category, string checkId) { Category = category; CheckId = checkId; }
         public string Category { get; }
         public string CheckId { get; }
-        public string Justification { get; set; }
+        public string? Justification { get; set; }
     }
 }
 #endif

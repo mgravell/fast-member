@@ -14,18 +14,18 @@ namespace FastMember
     /// </summary>
     public partial class ObjectReader : DbDataReader
     {
-        private IEnumerator source;
+        private IEnumerator? source;
         private readonly TypeAccessor accessor;
         private readonly string[] memberNames;
-        private readonly Type[] effectiveTypes;
-        private readonly BitArray allowNull;
+        private readonly Type[]? effectiveTypes;
+        private readonly BitArray? allowNull;
 
         /// <summary>
         /// Creates a new ObjectReader instance for reading the supplied data
         /// </summary>
         /// <param name="source">The sequence of objects to represent</param>
         /// <param name="members">The members that should be exposed to the reader</param>
-        public static ObjectReader Create<[DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] T>(IEnumerable<T> source, params string[] members)
+        public static ObjectReader Create<[DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] T>(IEnumerable<T> source, params string[]? members)
         {
             return new ObjectReader(typeof(T), source, members);
         }
@@ -36,16 +36,17 @@ namespace FastMember
         /// <param name="type">The expected Type of the information to be read</param>
         /// <param name="source">The sequence of objects to represent</param>
         /// <param name="members">The members that should be exposed to the reader</param>
-        public ObjectReader([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, IEnumerable source, params string[] members)
+        public ObjectReader([DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type, IEnumerable source, params string[]? members)
             : this(source == null ? throw new ArgumentOutOfRangeException("source") : members, type)
         {
             this.source = source.GetEnumerator();
         }
 
         // everything except the source, which the caller must supply
-        private ObjectReader(string[] members, [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type)
+        private ObjectReader(string[]? members, [DynamicallyAccessedMembers(TypeHelpers.AccessedMembers)] Type type)
         {
-            bool allMembers = members == null || members.Length == 0;
+            members ??= Array.Empty<string>();
+            bool allMembers = members.Length == 0;
 
             this.accessor = TypeAccessor.Create(type);
             if (accessor.GetMembersSupported)
@@ -68,7 +69,7 @@ namespace FastMember
                 this.effectiveTypes = new Type[members.Length];
                 for (int i = 0; i < members.Length; i++)
                 {
-                    Type memberType = null;
+                    Type? memberType = null;
                     bool allowNull = true, found = false;
                     string hunt = members[i];
                     foreach (var member in typeMembers)
@@ -106,7 +107,7 @@ namespace FastMember
             this.memberNames = (string[])members.Clone();
         }
 
-        object current;
+        object? current;
 
 
         public override int Depth
@@ -225,7 +226,7 @@ namespace FastMember
             return (byte)this[i];
         }
 
-        public override long GetBytes(int i, long fieldOffset, byte[] buffer, int bufferoffset, int length)
+        public override long GetBytes(int i, long fieldOffset, byte[]? buffer, int bufferoffset, int length)
         {
             byte[] s = (byte[])this[i];
             if (buffer == null) return s.Length;
@@ -242,7 +243,7 @@ namespace FastMember
             return (char)this[i];
         }
 
-        public override long GetChars(int i, long fieldoffset, char[] buffer, int bufferoffset, int length)
+        public override long GetChars(int i, long fieldoffset, char[]? buffer, int bufferoffset, int length)
         {
             string s = (string)this[i];
             if (buffer == null) return s.Length;
@@ -342,7 +343,7 @@ namespace FastMember
             var accessor = this.accessor;
 
             int count = Math.Min(values.Length, members.Length);
-            for (int i = 0; i < count; i++) values[i] = accessor[current, members[i]] ?? DBNull.Value;
+            for (int i = 0; i < count; i++) values[i] = accessor[current!, members[i]] ?? DBNull.Value;
             return count;
         }
 
@@ -353,7 +354,7 @@ namespace FastMember
 
         public override object this[string name]
         {
-            get { return accessor[current, name] ?? DBNull.Value; }
+            get { return accessor[current!, name] ?? DBNull.Value; }
 
         }
         /// <summary>
@@ -361,7 +362,7 @@ namespace FastMember
         /// </summary>
         public override object this[int i]
         {
-            get { return accessor[current, memberNames[i]] ?? DBNull.Value; }
+            get { return accessor[current!, memberNames[i]] ?? DBNull.Value; }
         }
     }
 }

@@ -1,19 +1,20 @@
+#nullable enable
 FastMember.Member
 FastMember.Member.CanRead.get -> bool
 FastMember.Member.CanWrite.get -> bool
-FastMember.Member.GetAttribute(System.Type attributeType, bool inherit) -> System.Attribute
-FastMember.Member.IsDefined(System.Type attributeType) -> bool
-FastMember.Member.Name.get -> string
+FastMember.Member.GetAttribute(System.Type! attributeType, bool inherit) -> System.Attribute?
+FastMember.Member.IsDefined(System.Type! attributeType) -> bool
+FastMember.Member.Name.get -> string!
 FastMember.Member.Ordinal.get -> int
-FastMember.Member.Type.get -> System.Type
+FastMember.Member.Type.get -> System.Type!
 FastMember.MemberSet
 FastMember.MemberSet.Count.get -> int
-FastMember.MemberSet.GetEnumerator() -> System.Collections.Generic.IEnumerator<FastMember.Member>
-FastMember.MemberSet.this[int index].get -> FastMember.Member
+FastMember.MemberSet.GetEnumerator() -> System.Collections.Generic.IEnumerator<FastMember.Member!>!
+FastMember.MemberSet.this[int index].get -> FastMember.Member!
 FastMember.ObjectAccessor
 FastMember.ObjectAccessor.ObjectAccessor() -> void
 FastMember.ObjectReader
-FastMember.ObjectReader.ObjectReader(System.Type type, System.Collections.IEnumerable source, params string[] members) -> void
+FastMember.ObjectReader.ObjectReader(System.Type! type, System.Collections.IEnumerable! source, params string![]? members) -> void
 FastMember.OrdinalAttribute
 FastMember.OrdinalAttribute.Ordinal.get -> ushort
 FastMember.OrdinalAttribute.OrdinalAttribute(ushort ordinal) -> void
@@ -21,58 +22,58 @@ FastMember.TypeAccessor
 FastMember.TypeAccessor.RuntimeTypeAccessor
 FastMember.TypeAccessor.RuntimeTypeAccessor.RuntimeTypeAccessor() -> void
 FastMember.TypeAccessor.TypeAccessor() -> void
-abstract FastMember.ObjectAccessor.Target.get -> object
-abstract FastMember.ObjectAccessor.this[string name].get -> object
-abstract FastMember.ObjectAccessor.this[string name].set -> void
-abstract FastMember.TypeAccessor.RuntimeTypeAccessor.Type.get -> System.Type
-abstract FastMember.TypeAccessor.this[object target, string name].get -> object
-abstract FastMember.TypeAccessor.this[object target, string name].set -> void
-override FastMember.ObjectAccessor.Equals(object obj) -> bool
+abstract FastMember.ObjectAccessor.Target.get -> object!
+abstract FastMember.ObjectAccessor.this[string! name].get -> object?
+abstract FastMember.ObjectAccessor.this[string! name].set -> void
+abstract FastMember.TypeAccessor.RuntimeTypeAccessor.Type.get -> System.Type!
+abstract FastMember.TypeAccessor.this[object! target, string! name].get -> object?
+abstract FastMember.TypeAccessor.this[object! target, string! name].set -> void
+override FastMember.ObjectAccessor.Equals(object? obj) -> bool
 override FastMember.ObjectAccessor.GetHashCode() -> int
-override FastMember.ObjectAccessor.ToString() -> string
+override FastMember.ObjectAccessor.ToString() -> string?
 override FastMember.ObjectReader.Close() -> void
 override FastMember.ObjectReader.Depth.get -> int
 override FastMember.ObjectReader.Dispose(bool disposing) -> void
 override FastMember.ObjectReader.FieldCount.get -> int
 override FastMember.ObjectReader.GetBoolean(int i) -> bool
 override FastMember.ObjectReader.GetByte(int i) -> byte
-override FastMember.ObjectReader.GetBytes(int i, long fieldOffset, byte[] buffer, int bufferoffset, int length) -> long
+override FastMember.ObjectReader.GetBytes(int i, long fieldOffset, byte[]? buffer, int bufferoffset, int length) -> long
 override FastMember.ObjectReader.GetChar(int i) -> char
-override FastMember.ObjectReader.GetChars(int i, long fieldoffset, char[] buffer, int bufferoffset, int length) -> long
-override FastMember.ObjectReader.GetDataTypeName(int i) -> string
+override FastMember.ObjectReader.GetChars(int i, long fieldoffset, char[]? buffer, int bufferoffset, int length) -> long
+override FastMember.ObjectReader.GetDataTypeName(int i) -> string!
 override FastMember.ObjectReader.GetDateTime(int i) -> System.DateTime
-override FastMember.ObjectReader.GetDbDataReader(int i) -> System.Data.Common.DbDataReader
+override FastMember.ObjectReader.GetDbDataReader(int i) -> System.Data.Common.DbDataReader!
 override FastMember.ObjectReader.GetDecimal(int i) -> decimal
 override FastMember.ObjectReader.GetDouble(int i) -> double
-override FastMember.ObjectReader.GetEnumerator() -> System.Collections.IEnumerator
-override FastMember.ObjectReader.GetFieldType(int i) -> System.Type
+override FastMember.ObjectReader.GetEnumerator() -> System.Collections.IEnumerator!
+override FastMember.ObjectReader.GetFieldType(int i) -> System.Type!
 override FastMember.ObjectReader.GetFloat(int i) -> float
 override FastMember.ObjectReader.GetGuid(int i) -> System.Guid
 override FastMember.ObjectReader.GetInt16(int i) -> short
 override FastMember.ObjectReader.GetInt32(int i) -> int
 override FastMember.ObjectReader.GetInt64(int i) -> long
-override FastMember.ObjectReader.GetName(int i) -> string
-override FastMember.ObjectReader.GetOrdinal(string name) -> int
-override FastMember.ObjectReader.GetSchemaTable() -> System.Data.DataTable
-override FastMember.ObjectReader.GetString(int i) -> string
-override FastMember.ObjectReader.GetValue(int i) -> object
-override FastMember.ObjectReader.GetValues(object[] values) -> int
+override FastMember.ObjectReader.GetName(int i) -> string!
+override FastMember.ObjectReader.GetOrdinal(string! name) -> int
+override FastMember.ObjectReader.GetSchemaTable() -> System.Data.DataTable!
+override FastMember.ObjectReader.GetString(int i) -> string!
+override FastMember.ObjectReader.GetValue(int i) -> object!
+override FastMember.ObjectReader.GetValues(object![]! values) -> int
 override FastMember.ObjectReader.HasRows.get -> bool
 override FastMember.ObjectReader.IsClosed.get -> bool
 override FastMember.ObjectReader.IsDBNull(int i) -> bool
 override FastMember.ObjectReader.NextResult() -> bool
 override FastMember.ObjectReader.Read() -> bool
 override FastMember.ObjectReader.RecordsAffected.get -> int
-override FastMember.ObjectReader.this[int i].get -> object
-override FastMember.ObjectReader.this[string name].get -> object
-override FastMember.TypeAccessor.RuntimeTypeAccessor.GetMembers() -> FastMember.MemberSet
+override FastMember.ObjectReader.this[int i].get -> object!
+override FastMember.ObjectReader.this[string! name].get -> object!
+override FastMember.TypeAccessor.RuntimeTypeAccessor.GetMembers() -> FastMember.MemberSet!
 override FastMember.TypeAccessor.RuntimeTypeAccessor.GetMembersSupported.get -> bool
-static FastMember.ObjectAccessor.Create(object target) -> FastMember.ObjectAccessor
-static FastMember.ObjectAccessor.Create(object target, bool allowNonPublicAccessors) -> FastMember.ObjectAccessor
-static FastMember.ObjectReader.Create<T>(System.Collections.Generic.IEnumerable<T> source, params string[] members) -> FastMember.ObjectReader
-static FastMember.TypeAccessor.Create(System.Type type) -> FastMember.TypeAccessor
-static FastMember.TypeAccessor.Create(System.Type type, bool allowNonPublicAccessors) -> FastMember.TypeAccessor
-virtual FastMember.TypeAccessor.CreateNew() -> object
+static FastMember.ObjectAccessor.Create(object! target) -> FastMember.ObjectAccessor!
+static FastMember.ObjectAccessor.Create(object! target, bool allowNonPublicAccessors) -> FastMember.ObjectAccessor!
+static FastMember.ObjectReader.Create<T>(System.Collections.Generic.IEnumerable<T>! source, params string![]? members) -> FastMember.ObjectReader!
+static FastMember.TypeAccessor.Create(System.Type! type) -> FastMember.TypeAccessor!
+static FastMember.TypeAccessor.Create(System.Type! type, bool allowNonPublicAccessors) -> FastMember.TypeAccessor!
+virtual FastMember.TypeAccessor.CreateNew() -> object!
 virtual FastMember.TypeAccessor.CreateNewSupported.get -> bool
-virtual FastMember.TypeAccessor.GetMembers() -> FastMember.MemberSet
+virtual FastMember.TypeAccessor.GetMembers() -> FastMember.MemberSet!
 virtual FastMember.TypeAccessor.GetMembersSupported.get -> bool
