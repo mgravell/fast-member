@@ -1,9 +1,27 @@
 #nullable enable
+FastMember.GenerateAccessorAttribute
+FastMember.GenerateAccessorAttribute.GenerateAccessorAttribute() -> void
+FastMember.GenerateAccessorAttribute.GenerateAccessorAttribute(System.Type! type) -> void
+FastMember.GenerateAccessorAttribute.Type.get -> System.Type?
+FastMember.GeneratedAccessorAttribute
+FastMember.GeneratedAccessorAttribute.AccessorType.get -> System.Type!
+FastMember.GeneratedAccessorAttribute.GeneratedAccessorAttribute(System.Type! accessorType) -> void
+FastMember.GeneratedAccessorAttribute.GeneratedAccessorAttribute(System.Type! type, System.Type! accessorType) -> void
+FastMember.GeneratedAccessorAttribute.Type.get -> System.Type?
+FastMember.GeneratedTypeAccessor
+FastMember.GeneratedTypeAccessor.CannotRead(string! name) -> System.Exception!
+FastMember.GeneratedTypeAccessor.CannotWrite(string! name) -> System.Exception!
+FastMember.GeneratedTypeAccessor.GeneratedTypeAccessor(System.Type! type) -> void
+FastMember.GeneratedTypeAccessor.NotFound(string! name) -> System.Exception!
 FastMember.Member
 FastMember.Member.CanRead.get -> bool
 FastMember.Member.CanWrite.get -> bool
 FastMember.Member.GetAttribute(System.Type! attributeType, bool inherit) -> System.Attribute?
+FastMember.Member.HasPublicGetter.get -> bool
+FastMember.Member.HasPublicSetter.get -> bool
 FastMember.Member.IsDefined(System.Type! attributeType) -> bool
+FastMember.Member.IsDefined(System.Type! attributeType, bool inherit) -> bool
+FastMember.Member.IsIndexer.get -> bool
 FastMember.Member.Name.get -> string!
 FastMember.Member.Ordinal.get -> int
 FastMember.Member.Type.get -> System.Type!
@@ -66,14 +84,25 @@ override FastMember.ObjectReader.Read() -> bool
 override FastMember.ObjectReader.RecordsAffected.get -> int
 override FastMember.ObjectReader.this[int i].get -> object!
 override FastMember.ObjectReader.this[string! name].get -> object!
+override FastMember.TypeAccessor.RuntimeTypeAccessor.CanAccess(string! name, bool isWrite) -> bool
 override FastMember.TypeAccessor.RuntimeTypeAccessor.GetMembers() -> FastMember.MemberSet!
 override FastMember.TypeAccessor.RuntimeTypeAccessor.GetMembersSupported.get -> bool
+override sealed FastMember.GeneratedTypeAccessor.GetMembers() -> FastMember.MemberSet!
+override sealed FastMember.GeneratedTypeAccessor.GetMembersSupported.get -> bool
 static FastMember.ObjectAccessor.Create(object! target) -> FastMember.ObjectAccessor!
 static FastMember.ObjectAccessor.Create(object! target, bool allowNonPublicAccessors) -> FastMember.ObjectAccessor!
+static FastMember.ObjectAccessor.Create(object! target, bool allowNonPublicAccessors, bool ignoreCase) -> FastMember.ObjectAccessor!
 static FastMember.ObjectReader.Create<T>(System.Collections.Generic.IEnumerable<T>! source, params string![]? members) -> FastMember.ObjectReader!
 static FastMember.TypeAccessor.Create(System.Type! type) -> FastMember.TypeAccessor!
 static FastMember.TypeAccessor.Create(System.Type! type, bool allowNonPublicAccessors) -> FastMember.TypeAccessor!
+static FastMember.TypeAccessor.Create(System.Type! type, bool allowNonPublicAccessors, bool ignoreCase) -> FastMember.TypeAccessor!
+static FastMember.TypeAccessor.Create<T>() -> FastMember.TypeAccessor!
+virtual FastMember.ObjectAccessor.TryGet(string! name, out object? value) -> bool
+virtual FastMember.ObjectAccessor.TrySet(string! name, object? value) -> bool
+virtual FastMember.TypeAccessor.CanAccess(string! name, bool isWrite) -> bool
 virtual FastMember.TypeAccessor.CreateNew() -> object!
 virtual FastMember.TypeAccessor.CreateNewSupported.get -> bool
 virtual FastMember.TypeAccessor.GetMembers() -> FastMember.MemberSet!
 virtual FastMember.TypeAccessor.GetMembersSupported.get -> bool
+virtual FastMember.TypeAccessor.TryGet(object! target, string! name, out object? value) -> bool
+virtual FastMember.TypeAccessor.TrySet(object! target, string! name, object? value) -> bool
